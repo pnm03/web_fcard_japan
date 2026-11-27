@@ -1430,8 +1430,11 @@ async function applyAuthSession(session, { restore = false } = {}) {
   }
 
   if (currentAuthSession?.user) {
-    await fetchAndSyncFromSupabase({ manual: false });
+    const syncRes = await fetchAndSyncFromSupabase({ manual: false });
     await syncLearningGoalsFromCloud();
+    if (syncRes?.changed) {
+      rerenderActiveViewAfterSync();
+    }
   } else {
     updateSyncStatusForLocal();
   }

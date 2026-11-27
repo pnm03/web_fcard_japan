@@ -110,6 +110,76 @@ const DEFAULT_PROJECTS = [
       { id: "v2-46", japanese: "これからおせわになります", romaji: "kore kara osewa ni narimasu", meaning: "Từ nay tôi rất mong được sự giúp đỡ của anh", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
       { id: "v2-47", japanese: "こちらこそよろしく", romaji: "kochira koso yoroshiku", meaning: "Chính tôi cũng mong nhận được sự giúp đỡ của anh chị (đáp lại câu [どうぞよろしく])", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 }
     ]
+  },
+  {
+    id: "proj-lesson-3",
+    name: "Từ vựng bài 3",
+    description: "Từ vựng Minna no Nihongo Bài 3: Sắp xếp theo nhóm liên quan (Ko-So-A-Do vị trí & hướng, phòng ốc trường học, WC, thang máy, bách hóa, công ty & nhà, đồ dùng mua sắm, tiền tệ & số đếm lớn, giao tiếp mua bán).",
+    vocab: [
+      // 1. Bộ chỉ thị vị trí Ko-So-A-Do & Phương hướng (ghép cặp vị trí + hướng lịch sự tương ứng)
+      { id: "v3-1", japanese: "ここ", romaji: "koko", meaning: "Chỗ này, đây (gần người nói)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-2", japanese: "こちら", romaji: "kochira", meaning: "Phía này, đằng này, chỗ này, đây (cách nói lịch sự của ここ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-3", japanese: "そこ", romaji: "soko", meaning: "Chỗ đó, đó (gần người nghe)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-4", japanese: "そちら", romaji: "sochira", meaning: "Phía đó, đằng đó, chỗ đó, đó (cách nói lịch sự của そこ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-5", japanese: "あそこ", romaji: "asoko", meaning: "Chỗ kia, kia (xa cả người nói và người nghe)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-6", japanese: "あちら", romaji: "achira", meaning: "Phía kia, đằng kia, chỗ kia, kia (cách nói lịch sự của あそこ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-7", japanese: "どこ", romaji: "doko", meaning: "Chỗ nào, đâu", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-8", japanese: "どちら", romaji: "dochira", meaning: "Phía nào, đằng nào, chỗ nào, đâu (cách nói lịch sự của どこ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 2. Các phòng chức năng trong trường học & tòa nhà (phòng học, họp, ăn, làm việc...)
+      { id: "v3-9", japanese: "きょうしつ", romaji: "kyoushitsu", meaning: "Lớp học, phòng học", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-10", japanese: "かいぎしつ", romaji: "kaigishitsu", meaning: "Phòng họp", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-11", japanese: "じむしょ", romaji: "jimusho", meaning: "Văn phòng", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-12", japanese: "しょくどう", romaji: "shokudou", meaning: "Nhà ăn", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-13", japanese: "へや", romaji: "heya", meaning: "Căn phòng, phòng", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-14", japanese: "うけつけ", romaji: "uketsuke", meaning: "Bộ phận tiếp tân, phòng thường trực", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-15", japanese: "ロビー", romaji: "robii", meaning: "Sảnh chờ, tiền sảnh", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 3. Nhà vệ sinh (cặp từ thông dụng & lịch sự)
+      { id: "v3-16", japanese: "トイレ", romaji: "toire", meaning: "Nhà vệ sinh, phòng vệ sinh, toa-lét", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-17", japanese: "おてあらい", romaji: "otearai", meaning: "Nhà vệ sinh, phòng vệ sinh (cách nói lịch sự)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 4. Cầu thang & Phương tiện di chuyển lên xuống
+      { id: "v3-18", japanese: "かいだん", romaji: "kaidan", meaning: "Cầu thang (bộ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-19", japanese: "エレベーター", romaji: "erebeetaa", meaning: "Thang máy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 5. Tầng lầu, Tầng hầm & Quầy mua sắm
+      { id: "v3-20", japanese: "うりば", romaji: "uriba", meaning: "Quầy bán, quầy hàng (trong bách hóa)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-21", japanese: "ちか", romaji: "chika", meaning: "Tầng hầm, dưới mặt đất", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-22", japanese: "～かい（～がい）", romaji: "~kai (~gai)", meaning: "Tầng thứ -, tầng -", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-23", japanese: "なんがい", romaji: "nangai", meaning: "Tầng mấy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 6. Nơi chốn lớn: Đất nước, Công ty & Nhà
+      { id: "v3-24", japanese: "[お]くに", romaji: "[o]kuni", meaning: "Đất nước (của anh/chị)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-25", japanese: "かいしゃ", romaji: "kaisha", meaning: "Công ty", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-26", japanese: "うち", romaji: "uchi", meaning: "Nhà (ngôi nhà)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 7. Đồ dùng cá nhân & Hàng hóa mua sắm
+      { id: "v3-27", japanese: "でんわ", romaji: "denwa", meaning: "Máy điện thoại, điện thoại", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-28", japanese: "くつ", romaji: "kutsu", meaning: "Giày", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-29", japanese: "ネクタイ", romaji: "nekutai", meaning: "Cà vạt", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-30", japanese: "ワイン", romaji: "wain", meaning: "Rượu vang", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-31", japanese: "たばこ", romaji: "tabako", meaning: "Thuốc lá", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 8. Tiền tệ, Giá cả & Số đếm lớn (Trăm, Nghìn, Vạn)
+      { id: "v3-32", japanese: "いくら", romaji: "ikura", meaning: "Bao nhiêu tiền", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-33", japanese: "～えん", romaji: "~en", meaning: "- yên (đơn vị tiền Nhật)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-34", japanese: "ひゃく", romaji: "hyaku", meaning: "Trăm (100)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-35", japanese: "せん", romaji: "sen", meaning: "Nghìn (1.000)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-36", japanese: "まん", romaji: "man", meaning: "Mười nghìn, vạn (10.000)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 9. Địa danh & Quốc gia trong bài
+      { id: "v3-37", japanese: "しんおおさか", romaji: "shin-oosaka", meaning: "Shin-Osaka (tên một nhà ga ở Osaka)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-38", japanese: "イタリア", romaji: "itaria", meaning: "Nước Ý (Italy)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-39", japanese: "スイス", romaji: "suisu", meaning: "Thụy Sĩ (Switzerland)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 10. Mẫu câu giao tiếp mua sắm & Hội thoại lịch sự
+      { id: "v3-40", japanese: "すみません", romaji: "sumimasen", meaning: "Xin lỗi / Xin hỏi", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-41", japanese: "～でございます", romaji: "~de gozaimasu", meaning: "Cách nói lịch sự của 「です」", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-42", japanese: "[～を]みせてください", romaji: "[~o] misete kudasai", meaning: "Cho tôi xem [~]", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-43", japanese: "じゃ", romaji: "ja", meaning: "Thế thì, vậy thì", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v3-44", japanese: "[～を]ください", romaji: "[~o] kudasai", meaning: "Cho tôi [~], lấy cho tôi [~]", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 }
+    ]
   }
 ];
 
@@ -742,7 +812,7 @@ function markProjectManuallyReordered(projectId) {
 
 function extractVocabIdSortKey(vocabId) {
   const id = String(vocabId || "");
-  const lessonMatch = id.match(/^(?:v2-|v|n)(\d+)$/);
+  const lessonMatch = id.match(/^(?:v2-|v3-|v|n)(\d+)$/);
   if (lessonMatch) return Number(lessonMatch[1]);
   const tsMatch = id.match(/^v-(\d{10,})-/);
   if (tsMatch) return Number(tsMatch[1]);
@@ -844,6 +914,34 @@ export function initializeStorage() {
           changed = true;
         }
         localStorage.setItem(repairKey, "1");
+      }
+
+      const seedKeyLesson3 = `nihongo_seeded_proj_lesson_3_${storageKey}`;
+      if (!localStorage.getItem(seedKeyLesson3)) {
+        const lesson3Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
+        if (lesson3Proj && !existing.some(p => p.id === "proj-lesson-3" || p.name === "Từ vựng bài 3")) {
+          existing.push(lesson3Proj);
+          changed = true;
+        }
+        localStorage.setItem(seedKeyLesson3, "1");
+      }
+
+      const repairKeyLesson3 = `nihongo_repaired_lesson_3_order_${storageKey}`;
+      if (!localStorage.getItem(repairKeyLesson3) && !isProjectManuallyReordered("proj-lesson-3")) {
+        const lesson3Index = existing.findIndex(p => p.id === "proj-lesson-3");
+        if (lesson3Index !== -1 && Array.isArray(existing[lesson3Index].vocab)) {
+          const defaultLesson3 = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
+          const defaultOrderMap = new Map((defaultLesson3?.vocab || []).map((v, idx) => [v.id, idx]));
+          const repairedVocab = [...existing[lesson3Index].vocab].sort((a, b) => {
+            const aIdx = defaultOrderMap.has(a.id) ? defaultOrderMap.get(a.id) : Number.POSITIVE_INFINITY;
+            const bIdx = defaultOrderMap.has(b.id) ? defaultOrderMap.get(b.id) : Number.POSITIVE_INFINITY;
+            if (aIdx !== bIdx) return aIdx - bIdx;
+            return (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
+          }).map((v, idx) => ({ ...v, orderIndex: idx }));
+          existing[lesson3Index] = { ...existing[lesson3Index], vocab: repairedVocab };
+          changed = true;
+        }
+        localStorage.setItem(repairKeyLesson3, "1");
       }
 
       if (changed) {
@@ -1577,6 +1675,27 @@ export async function fetchAndSyncFromSupabase(options = {}) {
         safeSync(async () => {
           await supabase.from("projects").upsert(buildProjectUpsertPayload(normalizedLesson2));
           const vocabToUpload = normalizedLesson2.vocab.map(v => buildVocabUpsertPayload(v, normalizedLesson2.id));
+          if (vocabToUpload.length > 0) {
+            await supabase.from("vocab").upsert(vocabToUpload);
+          }
+        });
+      }
+    }
+
+    const hasLesson3 = mergedProjects.some(p => p.id === "proj-lesson-3" || p.name === "Từ vựng bài 3");
+    const cloudSeedKeyLesson3 = `nihongo_cloud_seed_proj_lesson_3_${userId || "user"}`;
+    if (!hasLesson3 && !localStorage.getItem(cloudSeedKeyLesson3)) {
+      const lesson3Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
+      if (lesson3Proj) {
+        const normalizedLesson3 = {
+          ...lesson3Proj,
+          vocab: normalizeVocabList(lesson3Proj.vocab || [])
+        };
+        mergedProjects.push(normalizedLesson3);
+        localStorage.setItem(cloudSeedKeyLesson3, "1");
+        safeSync(async () => {
+          await supabase.from("projects").upsert(buildProjectUpsertPayload(normalizedLesson3));
+          const vocabToUpload = normalizedLesson3.vocab.map(v => buildVocabUpsertPayload(v, normalizedLesson3.id));
           if (vocabToUpload.length > 0) {
             await supabase.from("vocab").upsert(vocabToUpload);
           }
