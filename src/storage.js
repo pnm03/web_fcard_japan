@@ -2,6 +2,7 @@ import { supabase } from "./supabase.js";
 import {
   MEMORY_MODES,
   Rating,
+  getModeReviewSchedule,
   normalizeModeMemoryStates,
   scheduleVocabWithFsrs
 } from "./fsrs-scheduler.js";
@@ -242,6 +243,15 @@ const LEARNING_VOCAB_COLUMNS = [
   "mode_memory_states",
   "rescue_card",
   "updated_at"
+];
+
+const REVIEW_PROGRESS_FIELDS = [
+  "correctCount", "wrongCount", "difficultyScore", "historyTimes", "answerHistory",
+  "lastTested", "lastTimeSpent", "lastAnswerState", "timesSeen", "streakCorrect", "masteryScore",
+  "nextReviewAt", "reviewIntervalHours", "reviewStage", "lapseCount", "reviewReason", "easeFactor",
+  "memoryStability", "memoryDifficulty", "fsrsState", "fsrsDueAt", "fsrsLastReviewAt",
+  "fsrsReps", "fsrsLapses", "fsrsScheduledDays", "fsrsElapsedDays", "fsrsLearningSteps",
+  "fsrsStability", "fsrsDifficulty", "modeMemoryStates"
 ];
 
 let supportedProjectColumns = new Set(BASE_PROJECT_COLUMNS);
@@ -782,6 +792,7 @@ function buildVocabUpsertPayload(vocab, projectId) {
 
 // Bọc tác vụ đồng bộ để lưu ngầm lên Supabase và xử lý ngoại lệ
 async function safeSync(actionFn) {
+  if (!getCloudUserId()) return;
   updateSyncState("syncing", { notify: false });
   try {
     await actionFn();
@@ -1364,7 +1375,7 @@ export function updateVocabStats(
   timeSpentSec,
   answerState = null,
   desiredRetention = 0.9,
-  mode = "",
+  mode = "meaning_to_romaji",
   answerSignal = "",
   fsrsParameters = null
 ) {
@@ -1400,8 +1411,7 @@ export function updateVocabStats(
     normalizedTimeSpent,
     vocab.lastTested,
     mode,
-    normalizedSignal,
-    fsrsParameters
+    normalizedSignal
   );
 
   if (normalizedAnswerState === "correct") {
@@ -1441,7 +1451,8 @@ export function updateVocabStats(
     vocab.lastTested,
     Number.isFinite(Number(desiredRetention)) ? Number(desiredRetention) : 0.9,
     mode,
-    normalizedSignal
+    normalizedSignal,
+    fsrsParameters
   );
   Object.assign(vocab, schedule);
   projects[projectIndex].vocab[vocabIndex] = vocab;
@@ -1526,7 +1537,7 @@ export function updateVocabRescueCard(projectId, vocabId, rescuePatch = {}) {
   return vocab;
 }
 
-// Kéo dữ liệu từ đám mây Supabase về ghi đè LocalStorage
+// Kéo dữ liệu cloud, giữ tiến độ local nếu có lần học mới hơn.
 export async function fetchAndSyncFromSupabase(options = {}) {
   const manual = options?.manual === true;
   if (!getCloudUserId()) {
@@ -1595,6 +1606,7 @@ export async function fetchAndSyncFromSupabase(options = {}) {
     const mergedProjects = cloudProjects.map(p => {
       const rawProjectVocab = cloudVocab.filter(v => v.project_id === p.id);
       const localProject = localProjectsById.get(p.id);
+      const localVocabById = new Map((localProject?.vocab || []).map(vocab => [vocab.id, vocab]));
       const { orderedVocab, needsOrderRepair } = resolveCloudProjectVocabOrder(p.id, rawProjectVocab, {
         localVocab: localProject?.vocab || [],
         manualReordered: isProjectManuallyReordered(p.id)
@@ -1637,7 +1649,19 @@ export async function fetchAndSyncFromSupabase(options = {}) {
         fsrs_difficulty: v.fsrs_difficulty,
         mode_memory_states: v.mode_memory_states,
         rescue_card: v.rescue_card
-      }, index));
+      }, index)).map(cloudVocab => {
+        const localVocab = localVocabById.get(cloudVocab.id);
+        if (!localVocab || localVocab.lastTested <= cloudVocab.lastTested) return cloudVocab;
+
+        // A delayed fetch must not undo an answer just saved by the quiz.
+        // Keep cloud text/order edits while restoring the newer learning snapshot.
+        const merged = { ...cloudVocab };
+        REVIEW_PROGRESS_FIELDS.forEach(field => { merged[field] = localVocab[field]; });
+        if (!needsOrderRepair || !supportsVocabColumn("order_index")) {
+          repairedCloudVocabPayloads.push(buildVocabUpsertPayload(merged, p.id));
+        }
+        return merged;
+      });
 
       if (needsOrderRepair && supportsVocabColumn("order_index")) {
         projectVocab.forEach(vocab => {
@@ -1974,6 +1998,7 @@ export function getReviewStatus(vocab, now = Date.now()) {
 
   return {
     ...v,
+    modeReviewSchedule: getModeReviewSchedule(v),
     needsReview,
     isOverdue,
     isDueSoon,

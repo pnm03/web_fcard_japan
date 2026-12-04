@@ -72,6 +72,14 @@ Trang **Lịch ôn** dùng các trường này để phân loại:
 - Từ đang chờ lịch.
 - Từ mới.
 
+## Kiểm tra và chế độ tập trung
+
+- Chọn **Theo lịch ôn** để kiểm tra đúng các dạng đang đến hạn của mỗi từ. Nếu nhiều dạng cùng đến hạn, một từ sẽ có nhiều câu hỏi; nếu chưa đến hạn, chọn dạng có lịch gần nhất.
+- Trang **Lịch ôn** hiển thị lịch riêng theo từng dạng kiểm tra. Mốc tổng là lịch sớm nhất còn chờ, nên ôn một dạng không tự xóa lịch của dạng khác.
+- Tick **Chế độ tập trung** trong cấu hình bài kiểm tra để tự mở toàn màn hình, mở rộng vùng làm bài và ẩn menu. Lựa chọn này được lưu cho lần sau.
+- Khi đang tập trung, rời bài hoặc bấm Back sẽ yêu cầu xác nhận; tải lại/đóng trang dùng cảnh báo của trình duyệt. Esc vẫn thoát toàn màn hình và có nút bật lại. Website không khóa được chuyển tab hay đóng cửa sổ.
+- Hoàn thành hoặc xác nhận dừng bài sẽ tắt chế độ tập trung. Kết quả từng câu đã trả lời vẫn được lưu khi dừng giữa chừng.
+
 ## Cấu Trúc Repo
 
 ```text

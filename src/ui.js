@@ -43,6 +43,8 @@ import {
   uploadAccountAvatar
 } from "./account.js";
 import { QuizSession } from "./quiz.js";
+import { QuizFocusMode } from "./quiz-focus.js";
+import { MEMORY_MODE_LABELS, getModeReviewSchedule } from "./fsrs-scheduler.js";
 import {
   recordGoalQuizReport,
   renderDashboardGoalWidget,
@@ -73,6 +75,29 @@ let currentProjectId = null;
 let activeQuizSession = null;
 let quizKanaImeController = null;
 let quizTimerInterval = null;
+let quizAutoNextTimeout = null;
+let quizFocusMode = null;
+
+function stopQuizSession() {
+  if (quizTimerInterval) clearInterval(quizTimerInterval);
+  clearQuizAutoNext();
+  activeQuizSession = null;
+  quizFocusMode?.stop();
+}
+
+function leaveFocusedQuiz() {
+  if (!quizFocusMode?.active) return true;
+  if (!quizFocusMode.confirmLeave()) return false;
+  stopQuizSession();
+  return true;
+}
+
+function clearQuizAutoNext() {
+  if (quizAutoNextTimeout !== null) {
+    clearTimeout(quizAutoNextTimeout);
+    quizAutoNextTimeout = null;
+  }
+}
 let currentQuestionTime = 0;
 let quizConfigBackup = null; // Dùng để làm lại bài kiểm tra
 let quizSelectedVocabIds = [];
@@ -354,7 +379,8 @@ function getWeakReasonSummary(analysis, maxItems = 2) {
   return positiveReasons.slice(0, maxItems).map(reason => reason.label).join(", ");
 }
 
-function startQuizWithVocabIds(vocabIds, message = "", startImmediately = false) {
+function startQuizWithVocabIds(vocabIds, message = "", startImmediately = false, reviewScheduled = false) {
+  if (!leaveFocusedQuiz()) return;
   if (!vocabIds || vocabIds.length === 0) {
     alert("Chưa có từ phù hợp để kiểm tra.");
     return;
@@ -372,7 +398,7 @@ function startQuizWithVocabIds(vocabIds, message = "", startImmediately = false)
 
   savedConfig.vocabIds = vocabIds;
   savedConfig.questionCount = vocabIds.length;
-  savedConfig.quizMode = savedConfig.quizMode || "meaning_to_romaji";
+  savedConfig.quizMode = reviewScheduled ? "scheduled" : (savedConfig.quizMode || "meaning_to_romaji");
   savedConfig.order = savedConfig.order || "random";
   savedConfig.allowRetry = savedConfig.allowRetry !== undefined ? savedConfig.allowRetry : true;
   savedConfig.multiplier = "custom";
@@ -439,6 +465,12 @@ export function closeAuthModal() {
 
 // Khởi tạo các sự kiện giao diện
 export function initUI() {
+  if (!window.electronAPI?.startStealthQuiz) {
+    document.querySelectorAll('[data-electron-only]').forEach(element => {
+      element.hidden = true;
+      element.style.display = "none";
+    });
+  }
   // 1. Khôi phục ngay view mục tiêu từ URL hoặc lưu trữ để kích hoạt đúng DOM view trước khi render
   restoreActiveView();
 
@@ -835,7 +867,7 @@ function setAppUserMenuOpen(isOpen) {
 
 function setAccountAvatar(imageEl, fallbackEl, avatarUrl, displayName) {
   if (!imageEl || !fallbackEl) return;
-  const initial = String(displayName || "H").trim().charAt(0).toUpperCase() || "H";
+  const initial = (Array.from(String(displayName || "H").trim())[0] || "H").toUpperCase();
   fallbackEl.textContent = initial;
   imageEl.onerror = () => {
     imageEl.removeAttribute("src");
@@ -1344,7 +1376,7 @@ function setupReloadReviewReminder() {
       .map(vocab => vocab.id);
     if (selectedIds.length === 0) return;
     closeOverdueReviewReminder();
-    startQuizWithVocabIds(selectedIds, "", true);
+    startQuizWithVocabIds(selectedIds, "", true, true);
   });
 
   document.addEventListener("keydown", event => {
@@ -1725,7 +1757,7 @@ export function setupDashboardActions() {
     resumeBtn.onclick = () => {
       const dueVocab = getReviewDueVocab(30, "due");
       if (dueVocab.length > 0) {
-        startQuizWithVocabIds(dueVocab.map(v => v.id), `Bắt đầu ôn tập ${dueVocab.length} từ đến hạn.`);
+        startQuizWithVocabIds(dueVocab.map(v => v.id), `Bắt đầu ôn tập ${dueVocab.length} từ đến hạn.`, false, true);
         return;
       }
       const projects = getProjects();
@@ -1869,6 +1901,7 @@ export const ROUTE_VIEW_MAP = {
 export const VIEW_ROUTE_MAP = {
   "dashboard-view": "/",
   "projects-view": "/projects",
+  "project-detail-view": "/projects",
   "grammar-view": "/grammar",
   "game-center-view": "/games",
   "quiz-setup-view": "/quiz",
@@ -1885,10 +1918,13 @@ export const VIEW_ROUTE_MAP = {
 
 export function updateRouteUrl(viewId) {
   if (typeof window === "undefined" || !window.history || !window.location) return;
-  const targetRoute = VIEW_ROUTE_MAP[viewId];
+  let targetRoute = VIEW_ROUTE_MAP[viewId];
   if (targetRoute === undefined) return;
+  if (viewId === "project-detail-view" && currentProjectId) {
+    targetRoute += `?project=${encodeURIComponent(currentProjectId)}`;
+  }
 
-  const currentPath = window.location.pathname;
+  const currentPath = window.location.pathname + (window.location.search || "");
   const currentHash = window.location.hash;
 
   if (currentHash && currentHash.startsWith("#/")) {
@@ -1908,6 +1944,14 @@ export function updateRouteUrl(viewId) {
 }
 
 export function restoreActiveView() {
+  if (quizFocusMode?.active) {
+    // Auth refreshes should not interrupt a running quiz at the same URL.
+    if (window.location.href === quizFocusMode.url) return;
+    if (!leaveFocusedQuiz()) {
+      quizFocusMode.restoreLocation();
+      return;
+    }
+  }
   let activeView = null;
 
   // 1. Kiểm tra Hash URL trước (ví dụ: #/grammar hoặc #/explore?room=xyz)
@@ -1933,7 +1977,15 @@ export function restoreActiveView() {
     activeView = localStorage.getItem("web_fcard_active_view") || "dashboard-view";
   }
 
-  const activeProjectId = localStorage.getItem("web_fcard_active_project_id");
+  const location = typeof window !== "undefined" ? window.location : null;
+  const routeSearch = location?.hash?.startsWith("#/")
+    ? location.hash.split("?").slice(1).join("?")
+    : location?.search || "";
+  const routeProjectId = activeView === "projects-view"
+    ? new URLSearchParams(routeSearch).get("project")
+    : null;
+  if (routeProjectId) activeView = "project-detail-view";
+  const activeProjectId = routeProjectId || localStorage.getItem("web_fcard_active_project_id");
 
   // Đưa các màn hình thực hành động về màn hình cài đặt tương ứng để tránh rỗng dữ liệu
   if (activeView === "quiz-active-view" || activeView === "quiz-report-view") {
@@ -1943,13 +1995,14 @@ export function restoreActiveView() {
   }
 
   if (activeView === "project-detail-view" && activeProjectId) {
-    showProjectDetail(activeProjectId);
+    showProjectDetail(activeProjectId, { updateUrl: false });
   } else {
     switchView(activeView, { updateUrl: false });
   }
 }
 
 export function switchView(viewId, options = {}) {
+  if (viewId !== "quiz-active-view" && !leaveFocusedQuiz()) return false;
   let updateUrl = true;
   let extraTab = null;
 
@@ -1969,8 +2022,9 @@ export function switchView(viewId, options = {}) {
   }
 
   // Dừng timer của quiz nếu đang chạy mà người dùng thoát ra ngoài
-  if (viewId !== "quiz-active-view" && quizTimerInterval) {
-    clearInterval(quizTimerInterval);
+  if (viewId !== "quiz-active-view") {
+    if (quizTimerInterval) clearInterval(quizTimerInterval);
+    clearQuizAutoNext();
   }
 
   // Tắt camera và microphone phần cứng của OmeNihongo khi chuyển sang view khác
@@ -2234,9 +2288,10 @@ function renderDashboard() {
 
     // Tiến độ N5 Minna (Mục tiêu chuẩn 100 từ N5 đầu tiên)
     const n5Target = 100;
-    const n5Pct = Math.min(100, Math.round((totalWords / n5Target) * 100));
+    const n5Learned = Math.min(masteredCount, n5Target);
+    const n5Pct = Math.round((n5Learned / n5Target) * 100);
     const n5TextEl = document.getElementById("dash-n5-progress-text");
-    if (n5TextEl) n5TextEl.textContent = `${totalWords} / ${n5Target} từ (${n5Pct}%)`;
+    if (n5TextEl) n5TextEl.textContent = `${n5Learned} / ${n5Target} từ thành thạo (${n5Pct}%)`;
     const n5FillEl = document.getElementById("dash-n5-progress-fill");
     if (n5FillEl) n5FillEl.style.width = `${n5Pct}%`;
 
@@ -2323,12 +2378,12 @@ function renderDashboard() {
       tableHtml += `
         <tr>
           <td data-label="Tiếng Nhật" class="vocab-jp-cell">
-            <span class="vocab-jp-text">${cleanToKanaOnly(v.japanese)}</span>
-            <button class="btn btn-secondary speak-row-btn" data-text="${cleanToKanaOnly(v.japanese)}" style="width:26px; height:26px; font-size:0.75rem; vertical-align:middle; padding:0; border:none; background:var(--bg); border-radius:50%; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
+            <span class="vocab-jp-text">${escapeHtml(cleanToKanaOnly(v.japanese))}</span>
+            <button class="btn btn-secondary speak-row-btn" data-text="${escapeHtml(cleanToKanaOnly(v.japanese))}" style="width:26px; height:26px; font-size:0.75rem; vertical-align:middle; padding:0; border:none; background:var(--bg); border-radius:50%; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
           </td>
-          <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${v.romaji}</td>
-          <td data-label="Ý nghĩa" style="font-weight: 500;">${v.meaning}</td>
-          <td data-label="Dự án" style="color: var(--ink-faint); font-family: var(--font-mono); font-size: 11px;">${v.projectName}</td>
+          <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${escapeHtml(v.romaji)}</td>
+          <td data-label="Ý nghĩa" style="font-weight: 500;">${escapeHtml(v.meaning)}</td>
+          <td data-label="Dự án" style="color: var(--ink-faint); font-family: var(--font-mono); font-size: 11px;">${escapeHtml(v.projectName)}</td>
           <td data-label="Mức yếu" style="text-align: center;">${getWeakLevelBadgeHtml(analysis)}</td>
           <td data-label="Lý do" style="color: var(--ink-soft); font-size: 13px;">${getWeakReasonSummary(analysis)}</td>
         </tr>
@@ -2400,7 +2455,7 @@ function renderDashboardReviewSchedule() {
     dueBtn.style.display = dueVocab.length > 0 ? "inline-flex" : "none";
     dueBtn.onclick = () => {
       const vocab = getReviewDueVocab(30, "due");
-      startQuizWithVocabIds(vocab.map(v => v.id), `Đã chọn ${vocab.length} từ đến hạn ôn.`);
+      startQuizWithVocabIds(vocab.map(v => v.id), `Đã chọn ${vocab.length} từ đến hạn ôn.`, false, true);
     };
   }
 
@@ -2492,12 +2547,12 @@ function renderDashboardReviewSchedule() {
     tableHtml += `
       <tr>
         <td data-label="Tiếng Nhật" class="vocab-jp-cell">
-          <span class="vocab-jp-text">${cleanToKanaOnly(v.japanese)}</span>
-          <button class="btn btn-secondary speak-row-btn" data-text="${cleanToKanaOnly(v.japanese)}" style="width:26px; height:26px; font-size:0.75rem; vertical-align:middle; padding:0; border:none; background:var(--bg); border-radius:50%; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
+          <span class="vocab-jp-text">${escapeHtml(cleanToKanaOnly(v.japanese))}</span>
+          <button class="btn btn-secondary speak-row-btn" data-text="${escapeHtml(cleanToKanaOnly(v.japanese))}" style="width:26px; height:26px; font-size:0.75rem; vertical-align:middle; padding:0; border:none; background:var(--bg); border-radius:50%; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
         </td>
-        <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${v.romaji}</td>
-        <td data-label="Ý nghĩa" style="font-weight: 500;">${v.meaning}</td>
-        <td data-label="Dự án" style="color: var(--ink-faint); font-family: var(--font-mono); font-size: 11px;">${v.projectName}</td>
+        <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${escapeHtml(v.romaji)}</td>
+        <td data-label="Ý nghĩa" style="font-weight: 500;">${escapeHtml(v.meaning)}</td>
+        <td data-label="Dự án" style="color: var(--ink-faint); font-family: var(--font-mono); font-size: 11px;">${escapeHtml(v.projectName)}</td>
         <td data-label="Mastery" style="text-align: center; font-family: var(--font-mono); font-weight: 600;">${v.masteryScore || 0}%</td>
         <td data-label="Lịch ôn" style="text-align: center;">${getReviewBadgeHtml(v)}</td>
       </tr>
@@ -3049,6 +3104,7 @@ function getSmartReviewRowsHtml(items, selectedId) {
             <div class="smart-review-time-block">
               <span>Lịch tiếp</span>
               <strong>${escapeHtml(nextReviewText)}</strong>
+              <small>${escapeHtml(MEMORY_MODE_LABELS[item.modeReviewSchedule?.[0]?.mode] || "")}</small>
             </div>
             <div class="smart-review-memory-block">
               <span>${retention}% nhớ</span>
@@ -3150,6 +3206,18 @@ function getSmartDetailHtml(selectedItem) {
       </div>
 
       <div class="smart-review-response-panel">
+        <div class="smart-review-response-title">Lịch theo từng dạng kiểm tra</div>
+        <p>Mỗi dạng có lịch riêng. Lịch tiếp là mốc sớm nhất còn chờ ôn.</p>
+        ${getModeReviewSchedule(selectedItem).map(state => `
+          <div class="smart-review-time-block">
+            <span>${escapeHtml(MEMORY_MODE_LABELS[state.mode])}</span>
+            <strong>${escapeHtml(formatSmartDateTime(state.dueAt))}</strong>
+            <small>${escapeHtml(formatSmartRelativeTime(state.dueAt))} · Đã ôn ${state.reps} lần</small>
+          </div>
+        `).join("") || "<p>Chưa có lịch riêng theo dạng.</p>"}
+      </div>
+
+      <div class="smart-review-response-panel">
         <div class="smart-review-response-title">Lịch sử phản xạ</div>
         ${historyTimes.length ? `
           <div class="smart-review-response-bars">
@@ -3184,7 +3252,7 @@ function renderSmartReviewView() {
     dueBtn.disabled = counts.due === 0;
     dueBtn.onclick = () => {
       const vocab = getReviewDueVocab(50, "due");
-      startQuizWithVocabIds(vocab.map(item => item.id), `Đã chọn ${vocab.length} từ cần ôn.`);
+      startQuizWithVocabIds(vocab.map(item => item.id), `Đã chọn ${vocab.length} từ cần ôn.`, false, true);
     };
   }
 
@@ -3192,7 +3260,7 @@ function renderSmartReviewView() {
     overdueBtn.disabled = counts.overdue === 0;
     overdueBtn.onclick = () => {
       const vocab = getReviewDueVocab(50, "overdue");
-      startQuizWithVocabIds(vocab.map(item => item.id), `Đã chọn ${vocab.length} từ quá hạn.`);
+      startQuizWithVocabIds(vocab.map(item => item.id), `Đã chọn ${vocab.length} từ quá hạn.`, false, true);
     };
   }
 
@@ -3301,7 +3369,7 @@ function renderSmartReviewView() {
     button.onclick = (e) => {
       e.stopPropagation();
       const vocabId = button.getAttribute("data-smart-quiz-one");
-      if (vocabId) startQuizWithVocabIds([vocabId], "Đã chọn 1 từ để kiểm tra nhanh.");
+      if (vocabId) startQuizWithVocabIds([vocabId], "Đã chọn 1 từ để ôn theo lịch.", false, true);
     };
   });
 
@@ -3311,7 +3379,7 @@ function renderSmartReviewView() {
       const vocabIds = filterSmartReviewItems(getAllSmartReviewItems(), currentSmartReviewFilter)
         .slice(0, 50)
         .map(item => item.id);
-      startQuizWithVocabIds(vocabIds, `Đã chọn ${vocabIds.length} ${getSmartFilterLabel(currentSmartReviewFilter)}.`);
+      startQuizWithVocabIds(vocabIds, `Đã chọn ${vocabIds.length} ${getSmartFilterLabel(currentSmartReviewFilter)}.`, false, true);
     };
   }
 }
@@ -3376,16 +3444,16 @@ function renderProjectList() {
     card.innerHTML = `
       <div class="project-card-header">
         <div>
-          <h3 class="project-card-title">${p.name}</h3>
-          <p class="project-card-desc">${p.description || "Không có mô tả."}</p>
+          <h3 class="project-card-title">${escapeHtml(p.name)}</h3>
+          <p class="project-card-desc">${escapeHtml(p.description || "Không có mô tả.")}</p>
         </div>
         <span class="project-card-badge">${p.vocab.length} từ</span>
       </div>
       <div class="project-card-footer">
         <span>Nhấp để quản lý chi tiết</span>
         <div class="project-actions" onclick="event.stopPropagation();">
-          <button class="btn btn-secondary btn-icon edit-proj-btn" data-id="${p.id}" title="Sửa tên/mô tả" style="width:30px; height:30px;">✏️</button>
-          <button class="btn btn-danger btn-icon delete-proj-btn" data-id="${p.id}" title="Xóa dự án" style="width:30px; height:30px;">🗑️</button>
+          <button class="btn btn-secondary btn-icon edit-proj-btn" data-id="${escapeHtml(p.id)}" title="Sửa tên/mô tả" style="width:30px; height:30px;">✏️</button>
+          <button class="btn btn-danger btn-icon delete-proj-btn" data-id="${escapeHtml(p.id)}" title="Xóa dự án" style="width:30px; height:30px;">🗑️</button>
         </div>
       </div>
     `;
@@ -3427,11 +3495,11 @@ function renderProjectList() {
 }
 
 // 4. Chi tiết dự án (Project Detail)
-function showProjectDetail(projectId) {
+function showProjectDetail(projectId, options = {}) {
   currentProjectId = projectId;
   // Đồng bộ dự án đang xem vào last_selected_project_id để mặc định khi tra từ điển
   localStorage.setItem("last_selected_project_id", projectId);
-  switchView("project-detail-view");
+  switchView("project-detail-view", options);
   renderProjectDetail();
 }
 
@@ -3847,16 +3915,16 @@ function renderProjectDetail() {
       }
 
       tableHtml += `
-        <tr class="project-vocab-row" data-vocab-id="${v.id}" title="Ấn giữ dòng để kéo đổi vị trí">
+        <tr class="project-vocab-row" data-vocab-id="${escapeHtml(v.id)}" title="Ấn giữ dòng để kéo đổi vị trí">
           <td data-label="STT" class="vocab-order-cell">
             <span class="vocab-order-number">${(v.orderIndex ?? index) + 1}</span>
           </td>
           <td data-label="Tiếng Nhật" class="vocab-jp-cell">
-            ${cleanToKanaOnly(v.japanese)}
-            <button class="btn btn-secondary speak-row-btn" data-text="${cleanToKanaOnly(v.japanese)}" style="width:24px; height:24px; font-size:0.7rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
+            ${escapeHtml(cleanToKanaOnly(v.japanese))}
+            <button class="btn btn-secondary speak-row-btn" data-text="${escapeHtml(cleanToKanaOnly(v.japanese))}" style="width:24px; height:24px; font-size:0.7rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
           </td>
-          <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${v.romaji}</td>
-          <td data-label="Ý nghĩa">${v.meaning}</td>
+          <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${escapeHtml(v.romaji)}</td>
+          <td data-label="Ý nghĩa">${escapeHtml(v.meaning)}</td>
           <td data-label="Đúng / Sai" style="text-align: center; font-size: 0.85rem; font-family: var(--font-mono);">
             <span style="color: var(--good); font-weight: bold;">✔️ ${v.correctCount}</span> / 
             <span style="color: var(--error); font-weight: bold;">❌ ${v.wrongCount}</span>
@@ -3864,8 +3932,8 @@ function renderProjectDetail() {
           <td data-label="Độ khó" style="text-align: center;">${difficultyBadge}</td>
           <td data-label="Hành động" style="text-align: right;">
             <div style="display: flex; gap: 0.3rem; justify-content: flex-end;">
-              <button class="btn btn-secondary btn-icon edit-vocab-btn" data-id="${v.id}" style="width:30px; height:30px;">✏️</button>
-              <button class="btn btn-danger btn-icon delete-vocab-btn" data-id="${v.id}" style="width:30px; height:30px;">🗑️</button>
+              <button class="btn btn-secondary btn-icon edit-vocab-btn" data-id="${escapeHtml(v.id)}" style="width:30px; height:30px;">✏️</button>
+              <button class="btn btn-danger btn-icon delete-vocab-btn" data-id="${escapeHtml(v.id)}" style="width:30px; height:30px;">🗑️</button>
             </div>
           </td>
         </tr>
@@ -4072,22 +4140,22 @@ function renderWeakVocabView() {
     const analysis = v.weakAnalysis || getWeakAnalysis(v);
 
     tableHtml += `
-      <tr class="weak-vocab-row" data-weak-vocab-id="${v.id}" title="Bấm để xem phân tích chi tiết">
+      <tr class="weak-vocab-row" data-weak-vocab-id="${escapeHtml(v.id)}" title="Bấm để xem phân tích chi tiết">
         <td data-label="STT" style="text-align: center; font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${index + 1}</td>
         <td data-label="Tiếng Nhật" class="vocab-jp-cell">
-          ${cleanToKanaOnly(v.japanese)}
-          <button class="btn btn-secondary speak-row-btn" data-text="${cleanToKanaOnly(v.japanese)}" style="width:24px; height:24px; font-size:0.7rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
+          ${escapeHtml(cleanToKanaOnly(v.japanese))}
+          <button class="btn btn-secondary speak-row-btn" data-text="${escapeHtml(cleanToKanaOnly(v.japanese))}" style="width:24px; height:24px; font-size:0.7rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
         </td>
-        <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${v.romaji}</td>
-        <td data-label="Ý nghĩa">${v.meaning}</td>
-        <td data-label="Dự án" style="color: var(--ink-faint); font-size: 13px;">${v.projectName}</td>
+        <td data-label="Romaji" style="font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink-soft);">${escapeHtml(v.romaji)}</td>
+        <td data-label="Ý nghĩa">${escapeHtml(v.meaning)}</td>
+        <td data-label="Dự án" style="color: var(--ink-faint); font-size: 13px;">${escapeHtml(v.projectName)}</td>
         <td data-label="Đúng / Sai" style="text-align: center; font-size: 0.85rem; font-family: var(--font-mono);">
           <span style="color: var(--good); font-weight: bold;">✔️ ${v.correctCount}</span> / 
           <span style="color: var(--error); font-weight: bold;">❌ ${v.wrongCount}</span>
         </td>
         <td data-label="Mức yếu" style="text-align: center;">${getWeakLevelBadgeHtml(analysis)}</td>
         <td data-label="Lý do" style="text-align: center;">
-          <button type="button" class="weak-reason-view-btn" data-weak-detail-id="${v.id}" title="${escapeHtml(getWeakReasonSummary(analysis, 3))}">Xem</button>
+          <button type="button" class="weak-reason-view-btn" data-weak-detail-id="${escapeHtml(v.id)}" title="${escapeHtml(getWeakReasonSummary(analysis, 3))}">Xem</button>
         </td>
       </tr>
     `;
@@ -4378,7 +4446,7 @@ function openWeakVocabDetailModal(vocabId) {
 // 6. Cấu hình bài kiểm tra (Quiz Setup View)
 let currentPickerProjectId = "all";
 
-function updateQuizSelectedSummaryText() {
+function updateQuizSelectedSummaryText({ persist = true } = {}) {
   const projects = getProjects();
   const allVocabs = [];
   projects.forEach(p => {
@@ -4412,7 +4480,7 @@ function updateQuizSelectedSummaryText() {
     const countInput = document.getElementById("quiz-setup-count");
     if (countInput) {
       countInput.value = selectedCount * quizMultiplier;
-      saveCurrentQuizConfig();
+      if (persist) saveCurrentQuizConfig();
     }
   }
 }
@@ -4470,7 +4538,7 @@ function renderPickerProjects() {
     const item = document.createElement("button");
     item.className = `picker-project-item ${currentPickerProjectId === p.id ? "active" : ""} ${selectedCount > 0 ? "has-selection" : ""}`;
     item.type = "button";
-    item.innerHTML = `<span>📁 ${p.name}</span> <span style="font-size: 11px; opacity: 0.7;">(${selectedCount > 0 ? `${selectedCount}/` : ""}${vocabCount})</span>`;
+    item.innerHTML = `<span>📁 ${escapeHtml(p.name)}</span> <span style="font-size: 11px; opacity: 0.7;">(${selectedCount > 0 ? `${selectedCount}/` : ""}${vocabCount})</span>`;
     item.addEventListener("click", () => {
       selectPickerProject(p.id);
     });
@@ -4556,7 +4624,7 @@ function createWordCard(v, displayIndex, projectName) {
   const textSpan = document.createElement("span");
   textSpan.style.fontWeight = isChecked ? "600" : "500";
   textSpan.style.color = "var(--ink)";
-  textSpan.innerHTML = `${stt} <span style="font-size: 14px; color: var(--accent);">${v.japanese}</span> <span style="color: var(--ink-soft); font-size: 11px; font-weight: normal; margin-left: 6px;">[${v.romaji}]</span>`;
+  textSpan.innerHTML = `${stt} <span style="font-size: 14px; color: var(--accent);">${escapeHtml(v.japanese)}</span> <span style="color: var(--ink-soft); font-size: 11px; font-weight: normal; margin-left: 6px;">[${escapeHtml(v.romaji)}]</span>`;
 
   const meaningSpan = document.createElement("span");
   meaningSpan.style.fontSize = "11px";
@@ -4640,7 +4708,7 @@ function renderPickerWords() {
 
       headerDiv.innerHTML = `
         <span style="display: flex; align-items: center; gap: 6px;">
-          📁 ${p.name} <span style="font-size: 11px; color: var(--ink-soft); font-weight: normal;">(Đã chọn ${projectSelectedCount}/${p.vocab.length} từ)</span>
+          📁 ${escapeHtml(p.name)} <span style="font-size: 11px; color: var(--ink-soft); font-weight: normal;">(Đã chọn ${projectSelectedCount}/${p.vocab.length} từ)</span>
         </span>
         <span style="font-size: 10px;">${isCollapsed ? "▶" : "▼"}</span>
       `;
@@ -4826,6 +4894,7 @@ function setupQuizConfig(preselectedProjectId = null) {
   let restoredOrder = "random";
   let restoredAllowRetry = true;
   let restoredRepeatWrongPractice = false;
+  let restoredFocusMode = false;
   let restoredMultiplier = "custom";
   let restoredAnswerSource = "all";
 
@@ -4858,6 +4927,7 @@ function setupQuizConfig(preselectedProjectId = null) {
       if (savedConfig.repeatWrongPractice !== undefined) {
         restoredRepeatWrongPractice = savedConfig.repeatWrongPractice;
       }
+      restoredFocusMode = savedConfig.focusMode === true;
       if (savedConfig.multiplier !== undefined) {
         restoredMultiplier = savedConfig.multiplier;
       }
@@ -4879,7 +4949,7 @@ function setupQuizConfig(preselectedProjectId = null) {
       restoredQuestionCount = 0;
     }
   } else {
-    if (!restoredVocabIds || restoredVocabIds.length === 0) {
+    if (restoredVocabIds === null) {
       quizSelectedVocabIds = allVocabs.map(v => v.id);
     } else {
       quizSelectedVocabIds = restoredVocabIds;
@@ -4887,7 +4957,7 @@ function setupQuizConfig(preselectedProjectId = null) {
   }
 
   quizMultiplier = restoredMultiplier;
-  updateQuizSelectedSummaryText();
+  updateQuizSelectedSummaryText({ persist: false });
   updateMultiplierButtonsUI();
 
   const countInput = document.getElementById("quiz-setup-count");
@@ -4908,6 +4978,8 @@ function setupQuizConfig(preselectedProjectId = null) {
     repeatWrongPracticeCb.checked = restoredRepeatWrongPractice;
   }
   const answerSourceSelect = document.getElementById("quiz-setup-answer-source");
+  const focusModeCb = document.getElementById("quiz-setup-focus-mode");
+  if (focusModeCb) focusModeCb.checked = restoredFocusMode;
   if (answerSourceSelect) {
     answerSourceSelect.value = restoredAnswerSource;
   }
@@ -4959,6 +5031,7 @@ function saveCurrentQuizConfig() {
     order: selectedOrder,
     allowRetry: allowRetry,
     repeatWrongPractice: repeatWrongPractice,
+    focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
     multiplier: quizMultiplier,
     answerSource: answerSource
   };
@@ -5055,6 +5128,7 @@ function setupQuizActiveSettingsEvents() {
     if (disableTtsCb) quizActiveSettings.disableTts = disableTtsCb.checked;
     if (disableConfettiCb) quizActiveSettings.disableConfetti = disableConfettiCb.checked;
     if (autoNextCb) quizActiveSettings.autoNext = autoNextCb.checked;
+    if (!quizActiveSettings.autoNext) clearQuizAutoNext();
     if (autoNextDelayInput) {
       let val = parseFloat(autoNextDelayInput.value);
       if (isNaN(val) || val < 0) val = 0;
@@ -5117,6 +5191,8 @@ function setupQuizConfigEvents() {
       saveCurrentQuizConfig();
     });
   }
+
+  document.getElementById("quiz-setup-focus-mode")?.addEventListener("change", saveCurrentQuizConfig);
 
   // Sự kiện mở modal chọn từ vựng
   const selectVocabBtn = document.getElementById("quiz-setup-select-vocab-btn");
@@ -5315,7 +5391,9 @@ function setupQuizConfigEvents() {
     startQuizBtn.addEventListener("click", () => {
       const selectedMode = document.querySelector('input[name="quiz-mode"]:checked').value;
       const selectedOrder = document.querySelector('input[name="quiz-order"]:checked').value;
-      const count = parseInt(document.getElementById("quiz-setup-count").value) || 10;
+      const countInput = document.getElementById("quiz-setup-count");
+      if (!countInput.reportValidity()) return;
+      const count = Number(countInput.value);
       const allowRetry = document.getElementById("quiz-setup-retry").checked;
       const repeatWrongPractice = document.getElementById("quiz-setup-repeat-wrong")?.checked || false;
       const answerSource = document.getElementById("quiz-setup-answer-source")?.value || "all";
@@ -5325,8 +5403,8 @@ function setupQuizConfigEvents() {
         return;
       }
 
-      if (count <= 0) {
-        alert("Số lượng câu hỏi phải lớn hơn 0!");
+      if (!Number.isInteger(count) || count < 1 || count > 1000) {
+        alert("Số lượng câu hỏi phải là số nguyên từ 1 đến 1000!");
         return;
       }
 
@@ -5337,6 +5415,7 @@ function setupQuizConfigEvents() {
         order: selectedOrder,
         allowRetry: allowRetry,
         repeatWrongPractice: repeatWrongPractice,
+        focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
         answerSource: answerSource
       };
 
@@ -5354,7 +5433,9 @@ function setupQuizConfigEvents() {
     startStealthQuizBtn.addEventListener("click", () => {
       const selectedMode = document.querySelector('input[name="quiz-mode"]:checked')?.value || "meaning_to_romaji";
       const selectedOrder = document.querySelector('input[name="quiz-order"]:checked')?.value || "random";
-      const count = parseInt(document.getElementById("quiz-setup-count").value) || 10;
+      const countInput = document.getElementById("quiz-setup-count");
+      if (!countInput.reportValidity()) return;
+      const count = Number(countInput.value);
       const allowRetry = document.getElementById("quiz-setup-retry")?.checked ?? true;
       const repeatWrongPractice = document.getElementById("quiz-setup-repeat-wrong")?.checked || false;
       const answerSource = document.getElementById("quiz-setup-answer-source")?.value || "all";
@@ -5364,8 +5445,8 @@ function setupQuizConfigEvents() {
         return;
       }
 
-      if (count <= 0) {
-        alert("Số lượng câu hỏi phải lớn hơn 0!");
+      if (!Number.isInteger(count) || count < 1 || count > 1000) {
+        alert("Số lượng câu hỏi phải là số nguyên từ 1 đến 1000!");
         return;
       }
 
@@ -5376,6 +5457,7 @@ function setupQuizConfigEvents() {
         order: selectedOrder,
         allowRetry: allowRetry,
         repeatWrongPractice: repeatWrongPractice,
+        focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
         answerSource: answerSource
       };
 
@@ -5600,6 +5682,13 @@ if (typeof window !== "undefined" && window.electronAPI && window.electronAPI.on
 
 // 7. Khu vực kiểm tra đang diễn ra (Quiz Active Arena)
 function startQuiz(config) {
+  if (!leaveFocusedQuiz()) return;
+  let focusMode = config.focusMode;
+  if (focusMode === undefined) {
+    try { focusMode = JSON.parse(localStorage.getItem("nihongo_quiz_config") || "{}").focusMode === true; } catch { focusMode = false; }
+  }
+  clearQuizAutoNext();
+  isQuizTransitioning = false;
   activeGoalQuizContext = config.goalContext || null;
   activeQuizSession = new QuizSession(config);
   
@@ -5612,6 +5701,7 @@ function startQuiz(config) {
   applyQuizActiveSettingsUI();
   activeQuizSession.startQuestionTimer();
   renderCurrentQuestion();
+  if (focusMode) quizFocusMode?.start();
 }
 
 function isQuizMeaningAnswerMode(mode) {
@@ -5625,6 +5715,7 @@ function getQuizModeLabel(mode) {
     jp_to_meaning: "Nhật ➔ Nghĩa",
     meaning_to_japanese: "Nghĩa ➔ Tiếng Nhật",
     audio_to_meaning: "Âm thanh ➔ Nghĩa",
+    scheduled: "Theo lịch ôn",
     mixed: "Xáo trộn"
   };
   return labels[mode] || mode || "Không rõ";
@@ -5920,6 +6011,7 @@ function updateQuizImeBadge(mode, imeState) {
 }
 
 function renderCurrentQuestion() {
+  clearQuizAutoNext();
   const question = activeQuizSession.getCurrentQuestion();
   if (!question) {
     finishQuiz();
@@ -6250,8 +6342,13 @@ function handleQuizAnswerSubmit() {
       const baseDelayMs = (quizActiveSettings.autoNextDelay !== undefined ? quizActiveSettings.autoNextDelay : 1.0) * 1000;
       const delayMs = result.fullAnswerNote ? Math.max(baseDelayMs, 2200) : baseDelayMs;
       const currentQ = question;
-      setTimeout(() => {
-        if (activeQuizSession.getCurrentQuestion() === currentQ && currentQ.answerState !== "unanswered") {
+      clearQuizAutoNext();
+      quizAutoNextTimeout = setTimeout(() => {
+        quizAutoNextTimeout = null;
+        if (quizActiveSettings.autoNext
+          && document.getElementById("quiz-active-view").classList.contains("active")
+          && !activeQuizSession?.completed
+          && activeQuizSession?.getCurrentQuestion() === currentQ && currentQ.answerState !== "unanswered") {
           goToNextQuestion();
         }
       }, delayMs);
@@ -6281,6 +6378,7 @@ function handleQuizAnswerSubmit() {
       revealBtn.style.display = "inline-flex";
       revealBtn.onclick = () => {
         const correctAnswer = getQuizCorrectAnswerForDisplay(question);
+        const userAnswer = question.userAnswers.at(-1) || "";
 
         // Điền đáp án, khóa input
         inputEl.value = correctAnswer;
@@ -6309,7 +6407,7 @@ function handleQuizAnswerSubmit() {
         revealBtn.style.display = "none";
 
         // Trượt bottom sheet lên hiển thị đáp án đúng
-        showWrongAnswerSheet(correctAnswer, activeQuizSession.canPracticeRepeatCurrentQuestion(), inputEl?.value?.trim() || "");
+        showWrongAnswerSheet(correctAnswer, activeQuizSession.canPracticeRepeatCurrentQuestion(), userAnswer);
         showQuizRescueCard(question);
 
         // Ẩn các nút hành động cũ để bắt buộc tương tác qua bottom sheet
@@ -6405,7 +6503,8 @@ function handlePracticeRepeatSubmit(answer, inputEl, question, speakBtn) {
 }
 
 function goToNextQuestion() {
-  if (isQuizTransitioning) return;
+  if (!activeQuizSession || activeQuizSession.completed || isQuizTransitioning) return;
+  clearQuizAutoNext();
   isQuizTransitioning = true;
   setTimeout(() => { isQuizTransitioning = false; }, 300);
 
@@ -6418,11 +6517,14 @@ function goToNextQuestion() {
 }
 
 function finishQuiz() {
+  const report = activeQuizSession?.complete();
+  if (!report) return;
+  quizFocusMode?.stop();
+  clearQuizAutoNext();
   if (quizTimerInterval) clearInterval(quizTimerInterval);
   
   document.getElementById("quiz-progress-fill").style.width = `100%`;
 
-  const report = activeQuizSession.getReport();
   lastGoalQuizResult = activeGoalQuizContext
     ? recordGoalQuizReport(activeGoalQuizContext, report)
     : null;
@@ -6441,6 +6543,14 @@ function finishQuiz() {
 }
 
 function setupQuizActiveEvents() {
+  quizFocusMode = new QuizFocusMode({
+    onChange: ({ active, canRequestFullscreen, message }) => {
+      document.getElementById("quiz-focus-bar").hidden = !active;
+      document.getElementById("quiz-focus-status").textContent = message;
+      document.getElementById("quiz-focus-fullscreen-btn").hidden = !canRequestFullscreen;
+    }
+  });
+  document.getElementById("quiz-focus-fullscreen-btn").onclick = () => quizFocusMode.requestFullscreen();
   const submitBtn = document.getElementById("quiz-submit-btn");
   const nextBtn = document.getElementById("quiz-next-btn");
   const inputEl = document.getElementById("quiz-answer-input");
@@ -6470,8 +6580,10 @@ function setupQuizActiveEvents() {
   }
 
   inputEl.addEventListener("keydown", (e) => {
+    // Enter confirms the IME candidate before it can submit an answer.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") {
-      const question = activeQuizSession.getCurrentQuestion();
+      const question = activeQuizSession?.getCurrentQuestion();
       const canSubmit = question?.answerState === "unanswered" || question?.practiceRepeatActive;
       if (canSubmit) {
         e.preventDefault();
@@ -6490,6 +6602,7 @@ function setupQuizActiveEvents() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && document.getElementById("quiz-active-view").classList.contains("active")) {
       if (answerJustSubmitted) {
         e.preventDefault();
@@ -6555,8 +6668,11 @@ function setupQuizActiveEvents() {
   }
 
   document.getElementById("quiz-abort-btn").onclick = () => {
-    if (confirm("Bạn có chắc chắn muốn hủy bài kiểm tra hiện tại? Mọi tiến trình chưa hoàn thành sẽ không được lưu.")) {
-      if (quizTimerInterval) clearInterval(quizTimerInterval);
+    const canLeave = quizFocusMode?.active
+      ? quizFocusMode.confirmLeave()
+      : confirm("Dừng bài kiểm tra? Kết quả các câu đã trả lời vẫn được lưu; bài đang dở sẽ không có báo cáo hoàn thành.");
+    if (canLeave) {
+      stopQuizSession();
       switchView("quiz-setup-view");
     }
   };
@@ -6646,14 +6762,14 @@ function renderQuizReport(report, goalResult = null) {
     item.innerHTML = `
       <div class="report-detail-left">
         <div class="report-detail-words">
-          <span>${cleanToKanaOnly(q.japanese)}</span> (${q.romaji})
-          <button class="btn btn-secondary speak-row-btn" data-text="${cleanToKanaOnly(q.japanese)}" style="width:22px; height:22px; font-size:0.65rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
+          <span>${escapeHtml(cleanToKanaOnly(q.japanese))}</span> (${escapeHtml(q.romaji)})
+          <button class="btn btn-secondary speak-row-btn" data-text="${escapeHtml(cleanToKanaOnly(q.japanese))}" style="width:22px; height:22px; font-size:0.65rem; vertical-align:middle; padding:0; border:none; background:transparent; box-shadow:none; cursor:pointer;" title="Nghe phát âm">🔊</button>
         </div>
         <div class="report-detail-meaning">
-          Nghĩa: ${q.meaning} | Chế độ: ${getQuizModeLabel(q.mode)}${q.promptRevealed ? " · đã xem chữ Nhật" : ""}
+          Nghĩa: ${escapeHtml(q.meaning)} | Chế độ: ${escapeHtml(getQuizModeLabel(q.mode))}${q.promptRevealed ? " · đã xem chữ Nhật" : ""}
         </div>
         <div style="font-size: 0.8rem; color: var(--ink-faint); margin-top:0.2rem; font-family: var(--font-mono);">
-          Lịch sử gõ: "${q.userAnswers.join('" ➔ "')}"
+          Lịch sử gõ: "${q.userAnswers.map(escapeHtml).join('" ➔ "')}"
         </div>
       </div>
       <div class="report-detail-right">
@@ -7643,7 +7759,7 @@ function renderDictionaryResultsCombined(offlineResults, onlineResults, isOnline
 
   let optionsHtml = projects.map(p => {
     const isSelected = p.id === lastProjId ? "selected" : "";
-    return `<option value="${p.id}" ${isSelected}>${p.name}</option>`;
+    return `<option value="${escapeHtml(p.id)}" ${isSelected}>${escapeHtml(p.name)}</option>`;
   }).join("");
 
   if (projects.length === 0) {

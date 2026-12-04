@@ -681,7 +681,7 @@
           </div>
 
           <!-- Mini Widget Action -->
-          <button class="nav-btn" id="open-stealth-widget-btn" title="Mở Popup Mini ghim góc màn hình để học kín đáo" style="color: var(--accent, #b5482e); font-weight: 600;">
+          <button class="nav-btn" id="open-stealth-widget-btn" data-electron-only title="Mở Popup Mini ghim góc màn hình để học kín đáo" style="color: var(--accent, #b5482e); font-weight: 600;">
             <svg class="nav-btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="17" x2="12" y2="22"/>
               <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17z"/>
@@ -1540,6 +1540,12 @@
                   <span class="radio-card-desc">Nghe phát âm, gõ nghĩa Tiếng Việt; chữ Nhật được làm mờ</span>
                   <span class="radio-card-example">(🔊 <span class="jp-example">つき</span> ➔ <span class="example-answer">mặt trăng</span>)</span>
                 </div>
+                <div class="radio-card" data-value="scheduled">
+                  <input type="radio" name="quiz-mode" value="scheduled">
+                  <span class="radio-card-title">Theo lịch ôn</span>
+                  <span class="radio-card-desc">Ôn các dạng đến hạn của từng từ; nếu chưa đến hạn, chọn dạng có lịch gần nhất</span>
+                  <span class="radio-card-example">Một từ có thể có nhiều câu nếu nhiều dạng cùng đến hạn</span>
+                </div>
                 <div class="radio-card" data-value="mixed">
                   <input type="radio" name="quiz-mode" value="mixed">
                   <span class="radio-card-title">Xáo trộn (Mixed)</span>
@@ -1567,7 +1573,7 @@
 
             <div class="form-group">
               <label for="quiz-setup-count">Số lượng câu hỏi</label>
-              <input type="number" class="form-control" id="quiz-setup-count" value="10" min="1" max="1000">
+              <input type="number" class="form-control" id="quiz-setup-count" value="10" min="1" max="1000" step="1" required>
               <div class="quiz-multiplier-buttons" style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-secondary multiplier-btn" data-mul="1" style="padding: 2px 8px; font-size: 11px; min-height: 24px; flex: 1; justify-content: center;">x1</button>
                 <button type="button" class="btn btn-secondary multiplier-btn" data-mul="2" style="padding: 2px 8px; font-size: 11px; min-height: 24px; flex: 1; justify-content: center;">x2</button>
@@ -1586,14 +1592,6 @@
             </div>
 
             <div class="form-group">
-              <label for="quiz-setup-answer-source">Nguồn đáp án trắc nghiệm</label>
-              <select class="form-control" id="quiz-setup-answer-source" style="width: 100%; height: 42px; font-size: 0.95rem;">
-                <option value="selected">Chỉ trong các từ đã chọn để luyện</option>
-                <option value="all">Mở rộng (Random toàn bộ từ vựng)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
               <label class="checkbox-control-group">
                 <input type="checkbox" id="quiz-setup-retry" checked>
                 <span>Cho phép sai 1 lần (Có gợi ý ký tự và nhập lại)</span>
@@ -1607,8 +1605,16 @@
               </label>
             </div>
 
+            <div class="form-group">
+              <label class="checkbox-control-group" for="quiz-setup-focus-mode">
+                <input type="checkbox" id="quiz-setup-focus-mode" aria-describedby="quiz-focus-description">
+                <span>Chế độ tập trung</span>
+              </label>
+              <p class="quiz-focus-description" id="quiz-focus-description">Mở toàn màn hình, ẩn menu và hỏi trước khi rời bài. Esc vẫn có thể thoát toàn màn hình; trình duyệt không cho khóa chuyển tab hay đóng cửa sổ.</p>
+            </div>
+
             <!-- Cài đặt tự động nhắc lại từ sai định kỳ (Popup 2 ô) -->
-            <div class="stealth-reminder-card" style="margin-top: 1.1rem; padding: 12px 14px; background: rgba(56, 189, 248, 0.06); border: 1px dashed rgba(56, 189, 248, 0.35); border-radius: 12px;">
+            <div class="stealth-reminder-card" data-electron-only style="margin-top: 1.1rem; padding: 12px 14px; background: rgba(56, 189, 248, 0.06); border: 1px dashed rgba(56, 189, 248, 0.35); border-radius: 12px;">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
                 <label class="checkbox-control-group" style="margin-bottom: 0; font-weight: 600; color: #38bdf8;">
                   <input type="checkbox" id="stealth-reminder-enabled">
@@ -1634,13 +1640,13 @@
             </div>
 
             <button class="btn btn-primary" id="start-quiz-session-btn" style="width: 100%; padding: 0.95rem; font-size: 1.05rem; margin-top: 1rem;">
-              Bắt đầu kiểm tra (Toàn màn hình)
+              Bắt đầu kiểm tra
             </button>
 
-            <button class="btn btn-accent" id="start-stealth-quiz-btn" style="width: 100%; padding: 0.95rem; font-size: 1.05rem; margin-top: 0.65rem; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #0284c7, #38bdf8); color: #0f172a; font-weight: 700; border: none; border-radius: 12px; box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35); cursor: pointer;">
+            <button class="btn btn-accent" id="start-stealth-quiz-btn" data-electron-only style="width: 100%; padding: 0.95rem; font-size: 1.05rem; margin-top: 0.65rem; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #0284c7, #38bdf8); color: #0f172a; font-weight: 700; border: none; border-radius: 12px; box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35); cursor: pointer;">
               <span>📌 Bắt đầu Ghim 2 Ô Mini (Văn Phòng Stealth)</span>
             </button>
-            <p style="color: var(--ink-faint); font-size: 0.75rem; text-align: center; margin-top: 0.35rem; line-height: 1.35;">
+            <p data-electron-only style="color: var(--ink-faint); font-size: 0.75rem; text-align: center; margin-top: 0.35rem; line-height: 1.35;">
               * Thu nhỏ ứng dụng, hiện 2 ô mini độc lập (1 ô hiển thị chữ & số từ còn lại, 1 ô gõ đáp án) để vừa làm việc vừa luyện phản xạ. Có thể di chuyển cả 2 ô tự do trên màn hình.
             </p>
           </div>
@@ -1648,6 +1654,10 @@
 
         <!-- ================= VIEW 5: QUIZ ACTIVE ARENA ================= -->
         <section id="quiz-active-view" class="view-section">
+          <div class="quiz-focus-bar" id="quiz-focus-bar" hidden>
+            <span id="quiz-focus-status" role="status">Đang tập trung</span>
+            <button type="button" class="btn btn-secondary" id="quiz-focus-fullscreen-btn">Bật toàn màn hình</button>
+          </div>
           <div class="glass-panel quiz-container-card" id="quiz-box">
             <!-- Progress Bar & Active settings -->
             <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">

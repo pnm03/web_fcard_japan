@@ -304,7 +304,8 @@ export function bindKanaInput(inputEl, options = {}) {
     }
   }
 
-  const handleInput = () => {
+  const handleInput = (event) => {
+    if (event?.isComposing) return;
     update();
   };
 
@@ -313,6 +314,7 @@ export function bindKanaInput(inputEl, options = {}) {
   };
 
   const handleKeyDown = (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     // Phím F2 để bật/tắt nhanh chế độ
     if (e.key === "F2") {
       e.preventDefault();

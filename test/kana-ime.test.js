@@ -124,6 +124,24 @@ test("romajiToHiragana và bindKanaInput kiểm tra và chuyển đổi tức th
   assert.equal(dummyEl.value, "さんじゅうろく");
 });
 
+test("bindKanaInput không sửa chữ hay chiếm phím khi bộ gõ hệ thống đang chọn chữ", () => {
+  const listeners = {};
+  const input = {
+    value: "neko", selectionStart: 4,
+    setSelectionRange(start) { this.selectionStart = start; },
+    addEventListener(name, handler) { listeners[name] = handler; },
+    removeEventListener(name) { delete listeners[name]; }
+  };
+  const controller = bindKanaInput(input, { mode: "kana" });
+  listeners.input({ isComposing: true });
+  assert.equal(input.value, "neko");
+  listeners.keydown({ key: "F7", isComposing: true, preventDefault() { assert.fail("Không chặn phím của IME"); } });
+  assert.equal(controller.getMode(), "kana");
+  listeners.compositionend();
+  assert.equal(input.value, "ねこ");
+  controller.destroy();
+});
+
 test("normalizeTelexAccents khử sạch dấu Telex từ Unikey", () => {
   assert.equal(normalizeTelexAccents("kás"), "kas");
   assert.equal(normalizeTelexAccents("nê"), "ne");

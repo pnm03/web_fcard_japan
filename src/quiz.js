@@ -1,5 +1,6 @@
 import { getProjectById, getProjects, updateVocabRescueCard, updateVocabStats, removeVietnameseTones } from "./storage.js";
 import { getRomajiAnswerMatch, interleaveQuestionSeeds } from "./quiz-signals.js";
+import { getScheduledReviewModes } from "./fsrs-scheduler.js";
 import { katakanaToHiragana, romajiToHiragana, romajiToKatakana } from "./kana-ime.js";
 export { getRomajiAnswerMatch, interleaveQuestionSeeds } from "./quiz-signals.js";
 
@@ -629,6 +630,7 @@ export class QuizSession {
     this.vocabPool = [];
     this.questions = [];
     this.currentIndex = 0;
+    this.completed = false;
     this.startTime = null; // Bắt đầu tính giờ cho cả session
     this.questionStartTime = null; // Bắt đầu tính giờ cho câu hỏi hiện tại
     
@@ -814,7 +816,13 @@ export class QuizSession {
       }
     }
 
-    if (this.ensureModeCoverage) {
+    if (this.quizMode === "scheduled") {
+      selectedList = selectedList.flatMap(vocab => {
+        const modes = getScheduledReviewModes(vocab, now);
+        return (modes.length ? modes : ["meaning_to_romaji"])
+          .map(mode => ({ vocab, forcedMode: mode }));
+      });
+    } else if (this.ensureModeCoverage) {
       selectedList = this.vocabPool.flatMap(vocab => (
         this.quizModes.map(mode => ({ vocab, forcedMode: mode }))
       ));
@@ -1150,7 +1158,7 @@ export class QuizSession {
     const wasRevealed = question.revealedMeaningAnswerIndexes.length > 0;
     const wasRetry = question.meaningAnswerHadMistake || question.promptRevealed;
     question.answerState = wasRevealed ? "wrong" : (wasRetry ? "correct_retry" : "correct");
-    question.answerSignal = wasRevealed
+    question.answerSignal = wasRevealed || question.promptRevealed
       ? "revealed"
       : question.meaningAnswerHadMistake
         ? "wrong_knowledge"
@@ -1354,6 +1362,12 @@ export class QuizSession {
   }
 
   // Lấy kết quả toàn bộ session để làm báo cáo
+  complete() {
+    if (this.completed) return null;
+    this.completed = true;
+    return this.getReport();
+  }
+
   getReport() {
     const totalQuestions = this.questions.length;
     let correctCount = 0;

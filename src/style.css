@@ -3706,6 +3706,7 @@ h2 {
 
 /* Modals (Web Note styled overlay & modal container) */
 .modal-overlay {
+  visibility: hidden;
   position: fixed;
   top: 0;
   left: 0;
@@ -3723,6 +3724,7 @@ h2 {
 }
 
 .modal-overlay.active {
+  visibility: visible;
   opacity: 1;
   pointer-events: all;
 }
@@ -5891,6 +5893,49 @@ html[data-desktop-app="true"] .desktop-only {
 }
 
 /* Quiz Active Arena (Notebook Card styled) */
+.quiz-focus-description {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.quiz-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.quiz-focus-bar[hidden],
+#quiz-focus-fullscreen-btn[hidden],
+body.quiz-focus-active .main-header {
+  display: none !important;
+}
+
+body.quiz-focus-active .container {
+  max-width: 1200px;
+  padding: 16px clamp(12px, 3vw, 36px);
+}
+
+body.quiz-focus-active .quiz-container-card {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  min-height: calc(100dvh - 110px);
+}
+
+body.quiz-focus-active .quiz-word-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .quiz-container-card {
   max-width: 600px;
   margin: 10px auto;
@@ -12463,6 +12508,7 @@ body.view-grammar-active .container,
 }
 
 .card-details-col {
+  min-width: 0;
   flex: 1 1 auto;
   padding: 22px 26px;
   display: flex;
@@ -12502,6 +12548,28 @@ body.view-grammar-active .container,
 .card-action-row {
   display: flex;
   margin-top: 4px;
+}
+
+@media (max-width: 768px) {
+  .game-card-banner {
+    flex-direction: column;
+  }
+
+  .game-card-banner .card-art-col {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 140px;
+  }
+
+  .game-card-banner .card-details-col {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .game-card-banner .card-action-row .btn {
+    width: 100%;
+    white-space: normal;
+  }
 }
 
 .btn-game-play {
@@ -13749,6 +13817,7 @@ body.view-grammar-active .container,
    ============================================================================ */
 
 .modal-overlay.is-open {
+  visibility: visible;
   opacity: 1 !important;
   pointer-events: all !important;
   display: flex !important;
@@ -14192,6 +14261,8 @@ body.view-grammar-active .container,
 }
 
 .ome-filter-group {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -14206,12 +14277,26 @@ body.view-grammar-active .container,
 }
 
 .ome-select {
+  min-width: 0;
+  max-width: 100%;
   padding: 6px 12px;
   font-size: 0.85rem;
   border-radius: 8px;
   border: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-surface, #ffffff);
   color: var(--ink, #0f172a);
+}
+
+@media (max-width: 600px) {
+  .ome-filter-group {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ome-select {
+    width: 100%;
+  }
 }
 
 .ome-status-pill {

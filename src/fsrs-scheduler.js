@@ -12,6 +12,14 @@ export const MEMORY_MODES = [
   "audio_to_meaning"
 ];
 
+export const MEMORY_MODE_LABELS = {
+  meaning_to_romaji: "Nghĩa → Romaji",
+  jp_to_meaning: "Chữ Nhật → Nghĩa",
+  romaji_to_meaning: "Romaji → Nghĩa",
+  meaning_to_japanese: "Nghĩa → Chữ Nhật",
+  audio_to_meaning: "Âm thanh → Nghĩa"
+};
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -131,6 +139,19 @@ export function getModeMemoryState(vocab = {}, mode, { includeLegacy = true } = 
   return includeLegacy ? conservativeLegacyState(vocab, mode) : null;
 }
 
+export function getModeReviewSchedule(vocab = {}) {
+  return Object.entries(normalizeModeMemoryStates(vocab.modeMemoryStates ?? vocab.mode_memory_states))
+    .filter(([, state]) => state.reps > 0 && state.dueAt > 0)
+    .map(([mode, state]) => ({ mode, ...state }))
+    .sort((a, b) => a.dueAt - b.dueAt);
+}
+
+export function getScheduledReviewModes(vocab, now = Date.now()) {
+  const schedules = getModeReviewSchedule(vocab);
+  const due = schedules.filter(state => state.dueAt <= now);
+  return (due.length ? due : schedules.slice(0, 1)).map(state => state.mode);
+}
+
 function stateToFsrsShape(state, now) {
   if (!state?.lastReviewAt || !state?.reps) return createEmptyCard(new Date(now));
   return {
@@ -192,18 +213,24 @@ export function scheduleVocabWithFsrs(
   retention = 0.9,
   options = {}
 ) {
-  const mode = MEMORY_MODES.includes(options.mode) ? options.mode : "";
+  // Keep callers without a mode on the app's default direction.
+  const mode = MEMORY_MODES.includes(options.mode) ? options.mode : "meaning_to_romaji";
   const answerSignal = options.answerSignal || "";
   const scheduler = schedulerFor(retention, options.parameters);
-  const modeState = mode ? getModeMemoryState(vocab, mode) : null;
-  const card = modeState ? stateToFsrsShape(modeState, now) : vocabToFsrsCard(vocab, now);
+  const modeMemoryStates = normalizeModeMemoryStates(vocab.modeMemoryStates ?? vocab.mode_memory_states);
+  const modeState = getModeMemoryState(vocab, mode);
+  // A new direction must start fresh once per-mode history exists.
+  const card = modeState
+    ? stateToFsrsShape(modeState, now)
+    : Object.keys(modeMemoryStates).length
+      ? createEmptyCard(new Date(now))
+      : vocabToFsrsCard(vocab, now);
   const rating = answerStateToFsrsRating(answerState, timeSpentSec, vocab, answerSignal);
   if (rating === null) {
-    return { rating, modeMemoryStates: normalizeModeMemoryStates(vocab.modeMemoryStates) };
+    return { rating, modeMemoryStates };
   }
   const result = scheduler.next(card, new Date(now), rating);
   const nextCard = result.card;
-  const intervalHours = Math.max(1 / 60, (nextCard.due.getTime() - now) / (60 * 60 * 1000));
 
   const nextModeState = {
     state: nextCard.state,
@@ -219,9 +246,9 @@ export function scheduleVocabWithFsrs(
     lastAnswerSignal: answerSignal,
     lastResponseSeconds: Math.max(0, finite(timeSpentSec, 0))
   };
-  const modeMemoryStates = normalizeModeMemoryStates(vocab.modeMemoryStates ?? vocab.mode_memory_states);
-  if (mode) modeMemoryStates[mode] = nextModeState;
+  modeMemoryStates[mode] = nextModeState;
   const memoryValues = Object.values(modeMemoryStates).filter(state => state.reps > 0);
+  const earliestState = memoryValues.reduce((earliest, state) => state.dueAt < earliest.dueAt ? state : earliest);
   const aggregateDueAt = memoryValues.length
     ? Math.min(...memoryValues.map(state => state.dueAt || now))
     : nextCard.due.getTime();
@@ -238,7 +265,7 @@ export function scheduleVocabWithFsrs(
   return {
     rating,
     nextReviewAt: aggregateDueAt,
-    reviewIntervalHours: Number(Math.max(1 / 60, (aggregateDueAt - now) / (60 * 60 * 1000)).toFixed(2)),
+    reviewIntervalHours: Number(Math.max(1 / 60, (aggregateDueAt - earliestState.lastReviewAt) / (60 * 60 * 1000)).toFixed(2)),
     reviewStage: nextCard.reps,
     lapseCount: nextCard.lapses,
     memoryStability: Number(aggregateStability.toFixed(4)),
