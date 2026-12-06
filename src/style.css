@@ -6966,15 +6966,21 @@ html[data-theme="black-white"] .sync-toast {
   font-weight: 600;
 }
 
-#quiz-vocab-picker-modal .modal-container {
-  padding: 12px 18px 12px 18px;
+#quiz-vocab-picker-modal .modal-container,
+#quiz-vocab-picker-modal .vocab-picker-modal-container {
+  width: 95%;
+  max-width: 1220px;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 18px;
 }
 
 #quiz-vocab-picker-modal h2,
 .picker-modal-title {
   font-size: 13px !important;
   line-height: 1.2 !important;
-  margin: 0 0 6px 0 !important;
+  margin: 0 0 8px 0 !important;
   color: var(--accent);
   font-family: var(--font-display);
   font-weight: 700;
@@ -6982,120 +6988,325 @@ html[data-theme="black-white"] .sync-toast {
 }
 
 .vocab-picker-layout {
-  height: clamp(480px, calc(82vh - 120px), 640px) !important;
+  display: grid;
+  grid-template-columns: 226px minmax(0, 1fr) 296px;
+  gap: 0;
+  height: clamp(505px, calc(86vh - 104px), 660px);
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.vocab-picker-left {
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  background: var(--field);
+  padding: 10px 8px;
+  min-height: 0;
+}
+
+.picker-sidebar-heading {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin: 4px 10px 8px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+
+.picker-projects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vocab-picker-right {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--bg);
 }
 
 .picker-right-head {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  margin-bottom: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
 
-.picker-control-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.34);
-}
-
-.picker-main-actions-row {
+.picker-center-title-row {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.picker-range-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
   min-width: 0;
-  padding: 3px 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.picker-range-title {
+.picker-current-project-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14.5px;
   color: var(--accent);
-  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.picker-center-summary {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.picker-words-list,
+#picker-words-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 4px 4px;
+  background: transparent;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  align-content: start;
+}
+
+.vocab-picker-actions-panel {
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  background: var(--field);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.picker-actions-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.picker-scope-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  max-width: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-scope-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-soft);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.picker-action-section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.picker-action-section-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.picker-range-control {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.picker-range-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+}
+
+.picker-range-sep {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
 .picker-range-control input {
-  width: 48px;
-  height: 24px;
-  padding: 2px 4px;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 2px 6px;
   border: 1px solid var(--line-strong);
   border-radius: 5px;
-  background: var(--paper);
+  background: var(--field);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 11px;
   text-align: center;
 }
 
-.picker-basic-actions {
-  display: inline-flex;
-  align-items: center;
+.picker-range-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.picker-action-stack {
+  display: flex;
+  flex-direction: column;
   gap: 5px;
-  flex: 0 0 auto;
 }
 
-.picker-filter-toggle-btn {
-  margin-left: auto;
+.picker-mini-btn {
+  min-height: 25px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.vocab-picker-actions-panel .btn-secondary.picker-mini-btn {
+  border-width: 1px;
+  box-shadow: var(--shadow-sm);
+}
+
+.picker-action-row-btn {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.picker-action-btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-btn-count {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  border-color: var(--line-strong);
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  flex-shrink: 0;
 }
 
+.picker-section-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 1px 0;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  transition: color var(--transition);
+}
+
+.picker-section-toggle-btn:hover,
 .picker-filter-toggle-btn.active {
   color: var(--accent);
-  border-color: var(--accent);
 }
 
 .picker-smart-filters-container {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
-  flex-wrap: wrap;
-  padding-top: 5px;
+  padding-top: 6px;
   border-top: 1px dashed var(--line);
   transition: all 0.2s ease;
+}
+
+.picker-smart-filters-container > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .picker-smart-filters-container.is-collapsed {
   display: none !important;
 }
 
-.picker-mini-btn {
-  min-height: 24px;
-  padding: 2px 8px;
-  font-size: 11px;
-  white-space: nowrap;
+.picker-smart-filters-container .picker-mini-btn {
+  min-width: 0;
+  font-size: 10px;
+  letter-spacing: 0.01em;
+  padding: 3px 6px;
 }
 
-.picker-smart-filters-container .picker-mini-btn {
-  min-width: 82px;
+.picker-good-btn {
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.picker-good-btn:hover {
+  background: var(--good-soft);
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.picker-good-btn .picker-btn-count {
+  background: var(--good-soft);
+  color: var(--good);
+  border-color: rgba(79, 122, 74, 0.3);
 }
 
 .picker-warning-btn {
-  color: var(--warning-strong);
+  color: var(--warning-strong, var(--warning));
   border-color: var(--warning);
 }
 
@@ -7109,41 +7320,69 @@ html[data-theme="black-white"] .sync-toast {
   border-color: var(--error);
 }
 
+.picker-error-btn:hover {
+  background: var(--error-soft);
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.picker-error-btn .picker-btn-count {
+  background: var(--error-soft);
+  color: var(--error);
+  border-color: rgba(200, 67, 67, 0.3);
+}
+
 /* Responsive Vocab Picker Modal Layout */
-@media (max-width: 600px) {
+@media (max-width: 1040px) {
   .vocab-picker-layout {
+    grid-template-columns: 195px minmax(0, 1fr) 256px;
+  }
+}
+
+@media (max-width: 860px) {
+  .vocab-picker-layout {
+    display: flex;
     flex-direction: column;
-    height: clamp(380px, 68dvh, 520px) !important;
+    height: clamp(440px, 76dvh, 640px);
   }
   .vocab-picker-left {
-    width: 100% !important;
-    height: 120px !important;
-    border-right: none !important;
-    border-bottom: 1px solid var(--line) !important;
+    width: 100%;
+    height: 112px;
+    flex-shrink: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
   }
   .vocab-picker-right {
     flex: 1;
-    min-height: 0;
+    min-height: 170px;
   }
+  .vocab-picker-actions-panel {
+    width: 100%;
+    flex-shrink: 0;
+    max-height: 205px;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding: 8px;
+  }
+  .picker-action-stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .picker-action-stack > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
   #picker-words-list {
-    grid-template-columns: 1fr !important;
-    gap: 4px 0 !important;
-  }
-
-  .picker-right-head {
     grid-template-columns: 1fr;
+    gap: 4px 0;
   }
-
-  .picker-control-stack {
-    align-items: stretch;
-  }
-
-  .picker-main-actions-row {
-    flex-wrap: wrap;
-  }
-
-  .picker-control-divider {
-    display: none;
+  .picker-center-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
 }
 
@@ -7801,7 +8040,8 @@ body,
     flex: 1 1 58px !important;
   }
 
-  #quiz-vocab-picker-modal .modal-container {
+  #quiz-vocab-picker-modal .modal-container,
+  #quiz-vocab-picker-modal .vocab-picker-modal-container {
     padding: 10px 12px;
   }
 
@@ -7813,69 +8053,35 @@ body,
   }
 
   .vocab-picker-layout {
-    height: clamp(380px, 68dvh, 520px) !important;
+    height: clamp(420px, 74dvh, 560px);
   }
 
   .vocab-picker-left {
-    height: 120px !important;
+    height: 105px;
   }
 
   .vocab-picker-right {
-    min-height: 0;
-    padding: 8px 6px !important;
+    min-height: 145px;
+    padding: 8px 6px;
   }
 
-  .picker-control-stack {
-    padding: 6px;
-    gap: 5px;
+  .vocab-picker-actions-panel {
+    max-height: 185px;
+    padding: 7px 6px;
   }
 
-  .picker-main-actions-row,
-  .picker-smart-filters-container,
-  .picker-range-control,
-  .picker-basic-actions {
-    width: 100%;
-  }
-
-  .picker-basic-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-  }
-
-  .picker-filter-toggle-btn {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
-  }
-
+  .picker-action-stack,
   .picker-smart-filters-container {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-  }
-
-  .picker-range-control {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .picker-basic-actions .picker-mini-btn,
-  .picker-smart-filters-container .picker-mini-btn {
-    width: 100%;
-    flex: 1 1 0;
-    min-width: 0;
-    padding-left: 4px;
-    padding-right: 4px;
-    font-size: 10px;
-    letter-spacing: 0.03em;
+    gap: 4px;
   }
 
   #quiz-vocab-picker-modal .modal-container > div:last-child {
     flex-direction: column;
     align-items: stretch !important;
-    gap: 12px;
-    margin-top: 14px !important;
+    gap: 10px;
+    margin-top: 12px !important;
   }
 
   #quiz-vocab-picker-modal .modal-container > div:last-child > div:last-child {

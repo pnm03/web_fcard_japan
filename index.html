@@ -2761,57 +2761,113 @@
         </div>
       </div>
 
-      <!-- Modal: Chọn Dự án & Từ vựng Kiểm tra (2 cột) -->
+      <!-- Modal: Chọn Dự án & Từ vựng Kiểm tra (3 cột: Dự án - Danh sách từ - Thao tác) -->
       <div class="modal-overlay" id="quiz-vocab-picker-modal">
-        <div class="modal-container glass-panel" style="max-width: 920px; width: 92%;">
+        <div class="modal-container glass-panel vocab-picker-modal-container">
           <h2 class="picker-modal-title">🔍 Chọn Từ Vựng Kiểm Tra</h2>
           
-          <div class="vocab-picker-layout" style="display: flex; gap: 8px; height: 520px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg);">
-            <!-- Cột trái: Danh sách các dự án (nhỏ hơn) -->
-            <div class="vocab-picker-left" style="width: 250px; border-right: 1px solid var(--line); overflow-y: auto; background: var(--field); padding: 8px;">
-              <h3 style="font-size: 11px; text-transform: uppercase; color: var(--ink-faint); margin: 6px 12px; font-family: var(--font-mono); letter-spacing: 0.05em;">Dự án</h3>
-              <div id="picker-projects-list" style="display: flex; flex-direction: column; gap: 4px;">
+          <div class="vocab-picker-layout">
+            <!-- Cột trái: Danh sách các dự án -->
+            <div class="vocab-picker-left">
+              <h3 class="picker-sidebar-heading">Dự án</h3>
+              <div id="picker-projects-list" class="picker-projects-list">
                 <!-- Render các dự án động ở đây -->
               </div>
             </div>
             
-            <!-- Cột phải: Toàn bộ từ vựng trong dự án đang chọn -->
-            <div class="vocab-picker-right" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 8px 12px 8px 6px;">
+            <!-- Cột giữa: Toàn bộ từ vựng trong dự án đang chọn -->
+            <div class="vocab-picker-right">
               <div class="picker-right-head">
-                <h3 id="picker-current-project-title" style="margin: 0; font-family: var(--font-display); font-size: 14px; color: var(--accent);">Tên dự án đang chọn</h3>
-                <div class="picker-control-stack">
-                  <div class="picker-main-actions-row">
-                    <div class="picker-range-control" aria-label="Chọn nhanh theo khoảng thứ tự">
-                      <span class="picker-range-title">Chọn nhanh</span>
-                      <input type="number" id="picker-range-start" min="0" inputmode="numeric" placeholder="Từ">
-                      <span>đến</span>
-                      <input type="number" id="picker-range-end" min="0" inputmode="numeric" placeholder="Cuối">
-                      <button type="button" class="btn btn-secondary picker-mini-btn" id="picker-select-range-btn">Chọn đoạn</button>
-                    </div>
-                    <div class="picker-basic-actions">
-                      <button type="button" class="btn btn-secondary picker-mini-btn" id="picker-select-all-btn">Chọn tất cả</button>
-                      <button type="button" class="btn btn-secondary picker-mini-btn" id="picker-select-none-btn">Bỏ chọn hết</button>
-                    </div>
-                    <button type="button" class="btn btn-secondary picker-mini-btn picker-filter-toggle-btn" id="picker-toggle-filters-btn" aria-expanded="false" title="Ẩn/hiện bộ lọc thông minh">
-                      <span>Lọc từ</span>
-                      <span id="picker-toggle-filters-icon">▾</span>
-                    </button>
-                  </div>
-                  <div id="picker-smart-filters-container" class="picker-smart-filters-container">
-                    <button type="button" class="btn btn-secondary picker-mini-btn picker-warning-btn" id="picker-select-weak-btn">Chọn từ yếu</button>
-                    <button type="button" class="btn btn-secondary picker-mini-btn picker-accent-btn" id="picker-select-due-btn">Đến hạn ôn</button>
-                    <button type="button" class="btn btn-secondary picker-mini-btn picker-error-btn" id="picker-select-overdue-btn">Quá hạn</button>
-                    <button type="button" class="btn btn-secondary picker-mini-btn" id="picker-select-stale-btn">Lâu chưa học</button>
-                    <button type="button" class="btn btn-secondary picker-mini-btn" id="picker-select-hard-correct-btn">Khó vừa đúng</button>
-                  </div>
+                <div class="picker-center-title-row">
+                  <h3 id="picker-current-project-title" class="picker-current-project-title">Tên dự án đang chọn</h3>
+                  <span id="picker-center-summary" class="picker-center-summary">0/0 đang chọn · 0 đã học</span>
                 </div>
               </div>
               
               <!-- Danh sách từ với checkbox -->
-              <div id="picker-words-list" style="flex: 1; overflow-y: auto; border: none; border-radius: 4px; padding: 4px; background: transparent; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 12px; align-content: start;">
+              <div id="picker-words-list" class="picker-words-list">
                 <!-- Render danh sách từ vựng với checkbox động ở đây -->
               </div>
             </div>
+
+            <!-- Cột phải: Bảng thao tác chọn lọc nhanh & bộ lọc thông minh -->
+            <aside class="vocab-picker-actions-panel" id="picker-actions-panel" aria-label="Bảng thao tác chọn từ vựng">
+              <div class="picker-actions-panel-header">
+                <h3 class="picker-sidebar-heading" style="margin: 0;">Thao tác</h3>
+                <span class="picker-scope-chip" id="picker-action-scope-name" title="Phạm vi thư mục đang chọn">🌐 Tất cả dự án</span>
+              </div>
+
+              <div class="picker-scope-meta" id="picker-action-scope-stats">
+                Chọn 0/0 · Đã học 0
+              </div>
+
+              <section class="picker-action-section" aria-label="Chọn nhanh theo đoạn">
+                <div class="picker-action-section-title">Chọn nhanh đoạn</div>
+                <div class="picker-range-control" aria-label="Chọn nhanh theo khoảng thứ tự">
+                  <div class="picker-range-inputs">
+                    <input type="number" id="picker-range-start" min="0" inputmode="numeric" placeholder="Từ">
+                    <span class="picker-range-sep">đến</span>
+                    <input type="number" id="picker-range-end" min="0" inputmode="numeric" placeholder="Cuối">
+                  </div>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-range-btn" id="picker-select-range-btn">Chọn đoạn</button>
+                </div>
+              </section>
+
+              <section class="picker-action-section" aria-label="Thao tác thư mục này">
+                <div class="picker-action-section-title" id="picker-folder-actions-title">Trong thư mục này</div>
+                <div class="picker-action-stack">
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn" id="picker-select-all-btn" title="Chọn tất cả từ trong thư mục đang xem">
+                    <span class="picker-action-btn-label">✓ Chọn hết thư mục này</span>
+                    <span class="picker-btn-count" id="picker-count-all">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn picker-good-btn" id="picker-select-learned-btn" title="Chọn toàn bộ từ đã học trong thư mục này">
+                    <span class="picker-action-btn-label">🎓 Chọn từ đã học</span>
+                    <span class="picker-btn-count" id="picker-count-learned">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn" id="picker-select-none-btn" title="Bỏ chọn hết các từ trong thư mục đang xem">
+                    <span class="picker-action-btn-label">○ Bỏ chọn thư mục này</span>
+                    <span class="picker-btn-count" id="picker-count-selected-folder">0</span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="picker-action-section" aria-label="Thao tác toàn bộ dự án">
+                <div class="picker-action-section-title">Toàn bộ các thư mục</div>
+                <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn picker-error-btn" id="picker-clear-all-global-btn" title="Bỏ chọn tất cả từ ở mọi thư mục">
+                  <span class="picker-action-btn-label">✕ Bỏ chọn hết toàn bộ</span>
+                  <span class="picker-btn-count" id="picker-count-global-selected">0</span>
+                </button>
+              </section>
+
+              <section class="picker-action-section picker-smart-filter-section" aria-label="Lọc từ thông minh">
+                <button type="button" class="picker-section-toggle-btn picker-filter-toggle-btn" id="picker-toggle-filters-btn" aria-expanded="false" title="Ẩn/hiện bộ lọc thông minh">
+                  <span>Lọc từ thông minh</span>
+                  <span id="picker-toggle-filters-icon">▾</span>
+                </button>
+                <div id="picker-smart-filters-container" class="picker-smart-filters-container">
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn picker-warning-btn" id="picker-select-weak-btn">
+                    <span class="picker-action-btn-label">Từ yếu</span>
+                    <span class="picker-btn-count" id="picker-count-weak">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn picker-accent-btn" id="picker-select-due-btn">
+                    <span class="picker-action-btn-label">Đến hạn ôn</span>
+                    <span class="picker-btn-count" id="picker-count-due">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn picker-error-btn" id="picker-select-overdue-btn">
+                    <span class="picker-action-btn-label">Quá hạn</span>
+                    <span class="picker-btn-count" id="picker-count-overdue">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn" id="picker-select-stale-btn">
+                    <span class="picker-action-btn-label">Lâu chưa học</span>
+                    <span class="picker-btn-count" id="picker-count-stale">0</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary picker-mini-btn picker-action-row-btn" id="picker-select-hard-correct-btn">
+                    <span class="picker-action-btn-label">Khó vừa đúng</span>
+                    <span class="picker-btn-count" id="picker-count-hard-correct">0</span>
+                  </button>
+                </div>
+              </section>
+            </aside>
           </div>
           
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">

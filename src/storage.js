@@ -2002,6 +2002,17 @@ export function isVocabWeak(vocab) {
   return getWeakAnalysis(vocab).isWeak;
 }
 
+export function isVocabLearned(vocab) {
+  if (!vocab) return false;
+  const v = normalizeVocab(vocab);
+  return (v.correctCount + v.wrongCount) > 0
+    || v.timesSeen > 0
+    || v.fsrsReps > 0
+    || v.lastTested > 0
+    || v.nextReviewAt > 0
+    || v.answerHistory.length > 0;
+}
+
 export function getReviewStatus(vocab, now = Date.now()) {
   const v = normalizeVocab(vocab);
   const totalTests = v.correctCount + v.wrongCount;

@@ -15,6 +15,7 @@ import {
   getReviewStatus,
   getWeakAnalysis,
   isVocabWeak,
+  isVocabLearned,
   removeVietnameseTones,
   searchDictionary,
   saveToDictionaryCache,
@@ -4569,6 +4570,7 @@ function selectPickerProject(projectId) {
 
   renderPickerProjects();
   renderPickerWords();
+  updatePickerActionsState();
 }
 
 let collapsedPickerProjects = {};
@@ -4741,6 +4743,7 @@ function renderPickerWords() {
     const p = projects.find(proj => proj.id === currentPickerProjectId);
     if (!p || !p.vocab || p.vocab.length === 0) {
       listContainer.innerHTML = `<div style="text-align: center; color: var(--ink-faint); padding: 2rem; font-size: 14px;">Không có từ vựng nào trong danh mục này</div>`;
+      updatePickerActionsState();
       return;
     }
 
@@ -4751,12 +4754,91 @@ function renderPickerWords() {
   }
 
   listContainer.scrollTop = scrollPos;
+  updatePickerActionsState();
+}
+
+function getPickerSmartFilterMatches(words = [], filter = "due") {
+  return words.filter(v => {
+    if (filter === "weak") return isVocabWeak(v);
+    const status = getReviewStatus(v);
+    if (filter === "overdue") return status.isOverdue;
+    if (filter === "stale") return status.isStale;
+    if (filter === "hard_correct") return status.isHardRecentCorrect;
+    return status.needsReview;
+  });
+}
+
+function updatePickerActionsState() {
+  const projects = getProjects();
+  const currentProject = currentPickerProjectId === "all"
+    ? null
+    : projects.find(proj => proj.id === currentPickerProjectId);
+  const words = getCurrentPickerWords();
+  const selectedIdSet = new Set(tempSelectedVocabIds);
+  const selectedInScope = words.filter(v => selectedIdSet.has(v.id)).length;
+  const learnedCount = words.filter(isVocabLearned).length;
+
+  let weakCount = 0;
+  let dueCount = 0;
+  let overdueCount = 0;
+  let staleCount = 0;
+  let hardCorrectCount = 0;
+
+  words.forEach(v => {
+    if (isVocabWeak(v)) weakCount++;
+    const status = getReviewStatus(v);
+    if (status.needsReview) dueCount++;
+    if (status.isOverdue) overdueCount++;
+    if (status.isStale) staleCount++;
+    if (status.isHardRecentCorrect) hardCorrectCount++;
+  });
+
+  const scopeNameEl = document.getElementById("picker-action-scope-name");
+  if (scopeNameEl) {
+    scopeNameEl.textContent = currentProject ? `📁 ${currentProject.name}` : "🌐 Tất cả dự án";
+  }
+
+  const scopeStatsEl = document.getElementById("picker-action-scope-stats");
+  if (scopeStatsEl) {
+    scopeStatsEl.textContent = `Chọn ${selectedInScope}/${words.length} · Đã học ${learnedCount}`;
+  }
+
+  const folderTitleEl = document.getElementById("picker-folder-actions-title");
+  if (folderTitleEl) {
+    folderTitleEl.textContent = currentProject ? "Trong thư mục này" : "Phạm vi đang xem";
+  }
+
+  const centerSummaryEl = document.getElementById("picker-center-summary");
+  if (centerSummaryEl) {
+    centerSummaryEl.textContent = `${selectedInScope}/${words.length} đang chọn · ${learnedCount} đã học`;
+  }
+
+  const countMap = {
+    "picker-count-all": words.length,
+    "picker-count-learned": learnedCount,
+    "picker-count-selected-folder": selectedInScope,
+    "picker-count-global-selected": tempSelectedVocabIds.length,
+    "picker-count-weak": weakCount,
+    "picker-count-due": dueCount,
+    "picker-count-overdue": overdueCount,
+    "picker-count-stale": staleCount,
+    "picker-count-hard-correct": hardCorrectCount
+  };
+
+  Object.entries(countMap).forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value);
+  });
 }
 
 function updateTempSelectedCount() {
   const el = document.getElementById("picker-total-selected-count");
   if (el) {
     el.textContent = tempSelectedVocabIds.length;
+  }
+  const globalChip = document.getElementById("picker-count-global-selected");
+  if (globalChip) {
+    globalChip.textContent = String(tempSelectedVocabIds.length);
   }
 }
 
@@ -4777,12 +4859,57 @@ function selectAllInCurrentPickerProject() {
 function deselectAllInCurrentPickerProject() {
   const words = getCurrentPickerWords();
 
-  const wordIds = words.map(v => v.id);
-  tempSelectedVocabIds = tempSelectedVocabIds.filter(id => !wordIds.includes(id));
+  const wordIdSet = new Set(words.map(v => v.id));
+  tempSelectedVocabIds = tempSelectedVocabIds.filter(id => !wordIdSet.has(id));
 
   renderPickerProjects();
   renderPickerWords();
   updateTempSelectedCount();
+}
+
+function deselectAllGloballyInPicker() {
+  tempSelectedVocabIds = [];
+  renderPickerProjects();
+  renderPickerWords();
+  updateTempSelectedCount();
+}
+
+function applyScopedPickerFilterSelection(allWords, matchedWords, emptyMessage) {
+  if (matchedWords.length === 0) {
+    if (typeof alert === "function" && emptyMessage) {
+      alert(emptyMessage);
+    }
+    return false;
+  }
+
+  const allWordIdSet = new Set(allWords.map(v => v.id));
+  const matchedWordIdSet = new Set(matchedWords.map(v => v.id));
+
+  // Giữ nguyên lựa chọn ở thư mục khác; trong thư mục hiện tại chỉ giữ các từ khớp bộ lọc
+  tempSelectedVocabIds = tempSelectedVocabIds.filter(
+    id => !allWordIdSet.has(id) || matchedWordIdSet.has(id)
+  );
+
+  matchedWords.forEach(v => {
+    if (!tempSelectedVocabIds.includes(v.id)) {
+      tempSelectedVocabIds.push(v.id);
+    }
+  });
+
+  renderPickerProjects();
+  renderPickerWords();
+  updateTempSelectedCount();
+  return true;
+}
+
+function selectLearnedInCurrentPickerProject() {
+  const allWords = getCurrentPickerWords();
+  const learnedWords = allWords.filter(isVocabLearned);
+  applyScopedPickerFilterSelection(
+    allWords,
+    learnedWords,
+    "Chưa có từ vựng nào đã học trong thư mục đang chọn!"
+  );
 }
 
 function selectRangeInCurrentPickerProject() {
@@ -4823,61 +4950,22 @@ function selectRangeInCurrentPickerProject() {
 
 function selectWeakInCurrentPickerProject() {
   const allWords = getCurrentPickerWords();
-
-  // Lọc ra các từ yếu trong danh sách từ đang hiển thị
   const weakWords = allWords.filter(isVocabWeak);
-
-  if (weakWords.length === 0) {
-    alert("Không tìm thấy từ vựng yếu nào cần ôn luyện trong dự án này!");
-    return;
-  }
-
-  const allWordIds = allWords.map(v => v.id);
-  const weakWordIds = weakWords.map(v => v.id);
-
-  // Bỏ tick các từ không phải từ yếu trong nhóm từ đang hiển thị
-  tempSelectedVocabIds = tempSelectedVocabIds.filter(id => !allWordIds.includes(id) || weakWordIds.includes(id));
-
-  // Tick chọn các từ yếu
-  weakWordIds.forEach(id => {
-    if (!tempSelectedVocabIds.includes(id)) {
-      tempSelectedVocabIds.push(id);
-    }
-  });
-
-  renderPickerProjects();
-  renderPickerWords();
-  updateTempSelectedCount();
+  applyScopedPickerFilterSelection(
+    allWords,
+    weakWords,
+    "Không tìm thấy từ vựng yếu nào cần ôn luyện trong dự án này!"
+  );
 }
 
 function selectReviewInCurrentPickerProject(filter, label) {
   const allWords = getCurrentPickerWords();
-
-  const reviewWords = allWords.filter(v => {
-    const status = getReviewStatus(v);
-    if (filter === "overdue") return status.isOverdue;
-    if (filter === "stale") return status.isStale;
-    if (filter === "hard_correct") return status.isHardRecentCorrect;
-    return status.needsReview;
-  });
-
-  if (reviewWords.length === 0) {
-    alert(`Không tìm thấy từ nào thuộc nhóm "${label}" trong phạm vi đang chọn.`);
-    return;
-  }
-
-  const allWordIds = allWords.map(v => v.id);
-  const reviewWordIds = reviewWords.map(v => v.id);
-  tempSelectedVocabIds = tempSelectedVocabIds.filter(id => !allWordIds.includes(id) || reviewWordIds.includes(id));
-  reviewWordIds.forEach(id => {
-    if (!tempSelectedVocabIds.includes(id)) {
-      tempSelectedVocabIds.push(id);
-    }
-  });
-
-  renderPickerProjects();
-  renderPickerWords();
-  updateTempSelectedCount();
+  const reviewWords = getPickerSmartFilterMatches(allWords, filter);
+  applyScopedPickerFilterSelection(
+    allWords,
+    reviewWords,
+    `Không tìm thấy từ nào thuộc nhóm "${label}" trong phạm vi đang chọn.`
+  );
 }
 
 function setupQuizConfig(preselectedProjectId = null) {
@@ -5246,7 +5334,7 @@ function setupQuizConfigEvents() {
     });
   }
 
-  // Nút Chọn tất cả trong picker modal
+  // Nút Chọn tất cả trong thư mục đang xem
   const selectAllBtn = document.getElementById("picker-select-all-btn");
   if (selectAllBtn) {
     selectAllBtn.addEventListener("click", () => {
@@ -5254,11 +5342,27 @@ function setupQuizConfigEvents() {
     });
   }
 
-  // Nút Bỏ chọn hết trong picker modal
+  // Nút Chọn toàn bộ từ đã học trong thư mục đang xem
+  const selectLearnedBtn = document.getElementById("picker-select-learned-btn");
+  if (selectLearnedBtn) {
+    selectLearnedBtn.addEventListener("click", () => {
+      selectLearnedInCurrentPickerProject();
+    });
+  }
+
+  // Nút Bỏ chọn hết trong thư mục đang xem
   const selectNoneBtn = document.getElementById("picker-select-none-btn");
   if (selectNoneBtn) {
     selectNoneBtn.addEventListener("click", () => {
       deselectAllInCurrentPickerProject();
+    });
+  }
+
+  // Nút Bỏ chọn hết toàn bộ (mọi thư mục)
+  const clearAllGlobalBtn = document.getElementById("picker-clear-all-global-btn");
+  if (clearAllGlobalBtn) {
+    clearAllGlobalBtn.addEventListener("click", () => {
+      deselectAllGloballyInPicker();
     });
   }
 
