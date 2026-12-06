@@ -6968,9 +6968,9 @@ html[data-theme="black-white"] .sync-toast {
 
 #quiz-vocab-picker-modal .modal-container,
 #quiz-vocab-picker-modal .vocab-picker-modal-container {
-  width: 95%;
-  max-width: 1220px;
-  max-height: 92dvh;
+  width: min(97vw, 1580px);
+  max-width: 1580px;
+  max-height: 96dvh;
   display: flex;
   flex-direction: column;
   padding: 12px 18px;
@@ -6989,9 +6989,10 @@ html[data-theme="black-white"] .sync-toast {
 
 .vocab-picker-layout {
   display: grid;
-  grid-template-columns: 226px minmax(0, 1fr) 296px;
+  grid-template-columns: 248px minmax(0, 1fr) 312px;
   gap: 0;
-  height: clamp(505px, calc(86vh - 104px), 660px);
+  flex: 1 1 auto;
+  height: clamp(520px, calc(96dvh - 108px), 880px);
   min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -7084,7 +7085,7 @@ html[data-theme="black-white"] .sync-toast {
   padding: 2px 4px 4px;
   background: transparent;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
   gap: 6px 10px;
   align-content: start;
 }
@@ -7333,9 +7334,9 @@ html[data-theme="black-white"] .sync-toast {
 }
 
 /* Responsive Vocab Picker Modal Layout */
-@media (max-width: 1040px) {
+@media (max-width: 1120px) {
   .vocab-picker-layout {
-    grid-template-columns: 195px minmax(0, 1fr) 256px;
+    grid-template-columns: 205px minmax(0, 1fr) 268px;
   }
 }
 

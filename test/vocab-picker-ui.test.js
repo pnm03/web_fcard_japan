@@ -58,7 +58,8 @@ test("CSS quy định bố cục 3 cột, font-size tiêu đề và ẩn bộ l�
   assert.ok(css.includes(".picker-modal-title"), "CSS phải định nghĩa .picker-modal-title");
   assert.ok(css.includes("font-size: 13px !important"), "Font size tiêu đề phải là 13px");
   assert.ok(css.includes(".vocab-picker-actions-panel"), "CSS phải định nghĩa .vocab-picker-actions-panel");
-  assert.ok(css.includes("grid-template-columns: 226px minmax(0, 1fr) 296px"), "CSS desktop phải chia layout 3 cột khoa học");
+  assert.ok(css.includes("grid-template-columns: 248px minmax(0, 1fr) 312px"), "CSS desktop phải chia layout 3 cột khoa học");
+  assert.ok(css.includes("max-width: 1580px"), "CSS popup chọn từ vựng phải mở rộng chiều rộng đủ thoáng trên desktop");
 
   assert.ok(
     css.includes(".picker-smart-filters-container.is-collapsed"),
