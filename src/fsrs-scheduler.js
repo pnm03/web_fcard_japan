@@ -205,6 +205,59 @@ export function vocabToFsrsCard(vocab = {}, now = Date.now()) {
   };
 }
 
+export function pickEarliestModeSchedule(memoryValues = []) {
+  if (!memoryValues.length) return null;
+  return memoryValues.reduce((earliest, state) => {
+    if (state.dueAt !== earliest.dueAt) {
+      return state.dueAt < earliest.dueAt ? state : earliest;
+    }
+    return (state.lastReviewAt || 0) > (earliest.lastReviewAt || 0) ? state : earliest;
+  });
+}
+
+export function repairStaleOverdueModeStates(vocab = {}) {
+  const modeMemoryStates = normalizeModeMemoryStates(vocab.modeMemoryStates ?? vocab.mode_memory_states);
+  const activeEntries = Object.entries(modeMemoryStates).filter(([, state]) => state.reps > 0 && state.dueAt > 0);
+  if (activeEntries.length < 2) {
+    return { changed: false, modeMemoryStates };
+  }
+
+  const latestReviewed = activeEntries.reduce((best, [, state]) => (
+    (state.lastReviewAt || 0) > (best.lastReviewAt || 0) ? state : best
+  ), activeEntries[0][1]);
+
+  if (!latestReviewed?.lastReviewAt || latestReviewed.dueAt <= latestReviewed.lastReviewAt) {
+    return { changed: false, modeMemoryStates };
+  }
+
+  let changed = false;
+  for (const [modeKey, state] of activeEntries) {
+    if (state.dueAt <= latestReviewed.lastReviewAt && state.dueAt < latestReviewed.dueAt) {
+      modeMemoryStates[modeKey] = {
+        ...state,
+        dueAt: latestReviewed.dueAt
+      };
+      changed = true;
+    }
+  }
+
+  if (!changed) {
+    return { changed: false, modeMemoryStates };
+  }
+
+  const memoryValues = Object.values(modeMemoryStates).filter(state => state.reps > 0);
+  const earliestState = pickEarliestModeSchedule(memoryValues);
+  const aggregateDueAt = earliestState?.dueAt || latestReviewed.dueAt;
+
+  return {
+    changed: true,
+    modeMemoryStates,
+    nextReviewAt: aggregateDueAt,
+    fsrsDueAt: aggregateDueAt,
+    reviewIntervalHours: Number(Math.max(1 / 60, (aggregateDueAt - (earliestState?.lastReviewAt || latestReviewed.lastReviewAt)) / (60 * 60 * 1000)).toFixed(2))
+  };
+}
+
 export function scheduleVocabWithFsrs(
   vocab,
   answerState,
@@ -216,6 +269,8 @@ export function scheduleVocabWithFsrs(
   // Keep callers without a mode on the app's default direction.
   const mode = MEMORY_MODES.includes(options.mode) ? options.mode : "meaning_to_romaji";
   const answerSignal = options.answerSignal || "";
+  const deferOverdueSync = options.deferOverdueSync === true;
+  const deferredModes = new Set(Array.isArray(options.deferredModes) ? options.deferredModes : []);
   const scheduler = schedulerFor(retention, options.parameters);
   const modeMemoryStates = normalizeModeMemoryStates(vocab.modeMemoryStates ?? vocab.mode_memory_states);
   const modeState = getModeMemoryState(vocab, mode);
@@ -231,10 +286,12 @@ export function scheduleVocabWithFsrs(
   }
   const result = scheduler.next(card, new Date(now), rating);
   const nextCard = result.card;
+  const nextDueAt = nextCard.due.getTime();
+  const nextDifficulty = Number(clamp(finite(nextCard.difficulty, 5), 1, 10).toFixed(4));
 
   const nextModeState = {
     state: nextCard.state,
-    dueAt: nextCard.due.getTime(),
+    dueAt: nextDueAt,
     lastReviewAt: nextCard.last_review?.getTime() || now,
     reps: nextCard.reps,
     lapses: nextCard.lapses,
@@ -242,30 +299,52 @@ export function scheduleVocabWithFsrs(
     elapsedDays: nextCard.elapsed_days,
     learningSteps: nextCard.learning_steps,
     stability: Number(nextCard.stability.toFixed(4)),
-    difficulty: Number(nextCard.difficulty.toFixed(4)),
+    difficulty: nextDifficulty,
     lastAnswerSignal: answerSignal,
     lastResponseSeconds: Math.max(0, finite(timeSpentSec, 0))
   };
   modeMemoryStates[mode] = nextModeState;
+
+  if (!deferOverdueSync) {
+    for (const [otherMode, otherState] of Object.entries(modeMemoryStates)) {
+      if (
+        otherMode !== mode
+        && !deferredModes.has(otherMode)
+        && otherState.reps > 0
+        && otherState.dueAt > 0
+        && otherState.dueAt <= now
+      ) {
+        modeMemoryStates[otherMode] = {
+          ...otherState,
+          dueAt: Math.max(otherState.dueAt, nextDueAt)
+        };
+      }
+    }
+  }
+
   const memoryValues = Object.values(modeMemoryStates).filter(state => state.reps > 0);
-  const earliestState = memoryValues.reduce((earliest, state) => state.dueAt < earliest.dueAt ? state : earliest);
+  const earliestState = pickEarliestModeSchedule(memoryValues);
   const aggregateDueAt = memoryValues.length
     ? Math.min(...memoryValues.map(state => state.dueAt || now))
-    : nextCard.due.getTime();
+    : nextDueAt;
   const aggregateLastReviewAt = memoryValues.length
     ? Math.max(...memoryValues.map(state => state.lastReviewAt || 0))
     : nextCard.last_review?.getTime() || now;
   const aggregateStability = memoryValues.length
     ? Math.min(...memoryValues.map(state => Math.max(0.1, state.stability)))
     : nextCard.stability;
-  const aggregateDifficulty = memoryValues.length
-    ? Math.max(...memoryValues.map(state => state.difficulty))
-    : nextCard.difficulty;
+  const aggregateDifficulty = clamp(
+    memoryValues.length
+      ? Math.max(...memoryValues.map(state => state.difficulty))
+      : nextDifficulty,
+    1,
+    10
+  );
 
   return {
     rating,
     nextReviewAt: aggregateDueAt,
-    reviewIntervalHours: Number(Math.max(1 / 60, (aggregateDueAt - earliestState.lastReviewAt) / (60 * 60 * 1000)).toFixed(2)),
+    reviewIntervalHours: Number(Math.max(1 / 60, (aggregateDueAt - (earliestState?.lastReviewAt || now)) / (60 * 60 * 1000)).toFixed(2)),
     reviewStage: nextCard.reps,
     lapseCount: nextCard.lapses,
     memoryStability: Number(aggregateStability.toFixed(4)),

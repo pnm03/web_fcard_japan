@@ -682,9 +682,12 @@ ipcMain.handle('stealth-submit-answer', (_event, userAnswer) => {
   }
 
   if (isCorrect) {
+    const answerState = q.attempts > 1 ? 'correct_retry' : 'correct';
     stealthSession.results.push({
       vocabId: q.id,
       projectId: q.projectId,
+      mode: q.mode,
+      answerState,
       isCorrect: true,
       userAnswer,
       expectedAnswer: solution,
@@ -697,6 +700,8 @@ ipcMain.handle('stealth-submit-answer', (_event, userAnswer) => {
         mainWindow.webContents.send('wrong-reminder-answered', {
           vocabId: q.id,
           projectId: q.projectId,
+          mode: q.mode,
+          answerState,
           isCorrect: true
         });
       }
@@ -738,6 +743,8 @@ ipcMain.handle('stealth-submit-answer', (_event, userAnswer) => {
   stealthSession.results.push({
     vocabId: q.id,
     projectId: q.projectId,
+    mode: q.mode,
+    answerState: 'wrong',
     isCorrect: false,
     userAnswer,
     expectedAnswer: solution,
@@ -759,6 +766,8 @@ ipcMain.handle('stealth-submit-answer', (_event, userAnswer) => {
       mainWindow.webContents.send('wrong-reminder-answered', {
         vocabId: q.id,
         projectId: q.projectId,
+        mode: q.mode,
+        answerState: 'wrong',
         isCorrect: false
       });
     }

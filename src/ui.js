@@ -358,7 +358,14 @@ function getReviewBadgeHtml(vocab) {
     new: "background: var(--field); color: var(--ink-soft); border-color: var(--line);",
     none: "background: var(--field); color: var(--ink-faint); border-color: var(--line);"
   };
-  return `<span class="vocab-badge" title="${status.reason || status.label}" style="${styles[status.urgency] || styles.none}">${status.label}</span>`;
+  let tooltip = status.reason || status.label;
+  if (Array.isArray(status.modeReviewSchedule) && status.modeReviewSchedule.length > 1) {
+    const modeSummary = status.modeReviewSchedule
+      .map(entry => `${MEMORY_MODE_LABELS[entry.mode] || entry.mode}: ${formatSmartRelativeTime(entry.dueAt)}`)
+      .join(" | ");
+    tooltip = `${tooltip} (${modeSummary})`;
+  }
+  return `<span class="vocab-badge" title="${escapeHtml(tooltip)}" style="${styles[status.urgency] || styles.none}">${escapeHtml(status.label)}</span>`;
 }
 
 function getWeakLevelBadgeHtml(analysis) {
@@ -5653,7 +5660,8 @@ if (typeof window !== "undefined" && window.electronAPI && window.electronAPI.on
       results.forEach(r => {
         if (r.projectId && r.vocabId) {
           try {
-            updateVocabStats(r.projectId, r.vocabId, r.isCorrect, 3);
+            const answerState = r.answerState || (r.isCorrect ? "correct" : "wrong");
+            updateVocabStats(r.projectId, r.vocabId, r.isCorrect, 3, answerState, 0.9, r.mode || "meaning_to_romaji");
           } catch (e) {}
         }
       });
@@ -5668,10 +5676,11 @@ if (typeof window !== "undefined" && window.electronAPI && window.electronAPI.on
 
 // Lắng nghe kết quả khi người dùng trả lời câu hỏi nhắc từ sai định kỳ
 if (typeof window !== "undefined" && window.electronAPI && window.electronAPI.onWrongReminderAnswered) {
-  window.electronAPI.onWrongReminderAnswered(({ vocabId, projectId, isCorrect }) => {
+  window.electronAPI.onWrongReminderAnswered(({ vocabId, projectId, isCorrect, mode, answerState }) => {
     if (vocabId && projectId) {
       try {
-        updateVocabStats(projectId, vocabId, isCorrect, 3);
+        const resolvedState = answerState || (isCorrect ? "correct" : "wrong");
+        updateVocabStats(projectId, vocabId, isCorrect, 3, resolvedState, 0.9, mode || "meaning_to_romaji");
         recordStudyActivity(1, isCorrect ? 1 : 0);
         syncWrongVocabPoolToElectron();
         renderDashboard();
@@ -6387,7 +6396,13 @@ function handleQuizAnswerSubmit() {
         inputEl.disabled = true;
 
         // Đánh dấu từ này là độ khó tối đa (100) và tăng wrongCount thêm 2
-        const updatedVocab = markVocabAsMaxDifficulty(question.vocab.projectId, question.vocab.id, question.timeSpent, question.mode);
+        const updatedVocab = markVocabAsMaxDifficulty(
+          question.vocab.projectId,
+          question.vocab.id,
+          question.timeSpent,
+          question.mode,
+          { deferredModes: activeQuizSession?.getPendingModesForQuestion?.(question) || [] }
+        );
         if (updatedVocab) Object.assign(question.vocab, updatedVocab);
 
         // Thiết lập trạng thái sai trong QuizSession

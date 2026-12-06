@@ -4,6 +4,7 @@ import {
   Rating,
   getModeReviewSchedule,
   normalizeModeMemoryStates,
+  repairStaleOverdueModeStates,
   scheduleVocabWithFsrs
 } from "./fsrs-scheduler.js";
 
@@ -410,7 +411,7 @@ function hoursToMs(hours) {
 
 function formatHoursHuman(hours) {
   if (!Number.isFinite(hours) || hours <= 0) return "ngay bây giờ";
-  if (hours < 1) return `${Math.round(hours * 60)} phút`;
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} phút`;
   if (hours < 24) return `${Math.round(hours)} giờ`;
   const days = hours / 24;
   if (days < 7) return `${Math.round(days)} ngày`;
@@ -525,7 +526,8 @@ function calculateReviewSchedule(
   retention = 0.9,
   mode = "",
   answerSignal = "",
-  fsrsParameters = null
+  fsrsParameters = null,
+  scheduleOptions = {}
 ) {
   const grade = classifyReviewGrade(vocab, answerState, timeSpentSec);
   const currentEase = clampNumber(toFiniteNumber(vocab.easeFactor, 2.5), 1.3, 3.2);
@@ -548,7 +550,9 @@ function calculateReviewSchedule(
   const fsrsSchedule = scheduleVocabWithFsrs(vocab, answerState, timeSpentSec, now, retention, {
     mode,
     answerSignal,
-    parameters: fsrsParameters
+    parameters: fsrsParameters,
+    deferredModes: scheduleOptions?.deferredModes,
+    deferOverdueSync: scheduleOptions?.deferOverdueSync
   });
   if (fsrsSchedule.rating === null) {
     return {
@@ -953,6 +957,26 @@ export function initializeStorage() {
           changed = true;
         }
         localStorage.setItem(repairKeyLesson3, "1");
+      }
+
+      const repairStaleModeKey = `nihongo_repaired_stale_mode_due_v1_${storageKey}`;
+      if (!localStorage.getItem(repairStaleModeKey)) {
+        existing.forEach((project, pIdx) => {
+          if (!Array.isArray(project?.vocab)) return;
+          let projChanged = false;
+          const nextVocab = project.vocab.map(vocab => {
+            const repaired = repairStaleOverdueModeStates(vocab);
+            if (!repaired.changed) return vocab;
+            projChanged = true;
+            const { changed: _ignored, ...patch } = repaired;
+            return { ...vocab, ...patch };
+          });
+          if (projChanged) {
+            existing[pIdx] = { ...project, vocab: nextVocab };
+            changed = true;
+          }
+        });
+        localStorage.setItem(repairStaleModeKey, "1");
       }
 
       if (changed) {
@@ -1377,7 +1401,8 @@ export function updateVocabStats(
   desiredRetention = 0.9,
   mode = "meaning_to_romaji",
   answerSignal = "",
-  fsrsParameters = null
+  fsrsParameters = null,
+  scheduleOptions = {}
 ) {
   const projects = getProjects();
   const projectIndex = projects.findIndex(p => p.id === projectId);
@@ -1452,7 +1477,8 @@ export function updateVocabStats(
     Number.isFinite(Number(desiredRetention)) ? Number(desiredRetention) : 0.9,
     mode,
     normalizedSignal,
-    fsrsParameters
+    fsrsParameters,
+    scheduleOptions
   );
   Object.assign(vocab, schedule);
   projects[projectIndex].vocab[vocabIndex] = vocab;
@@ -1475,7 +1501,7 @@ export function updateVocabStats(
   return vocab;
 }
 
-export function markVocabAsMaxDifficulty(projectId, vocabId, timeSpentSec = 0, mode = "") {
+export function markVocabAsMaxDifficulty(projectId, vocabId, timeSpentSec = 0, mode = "", scheduleOptions = {}) {
   const projects = getProjects();
   const projectIndex = projects.findIndex(p => p.id === projectId);
   if (projectIndex === -1) return null;
@@ -1499,7 +1525,7 @@ export function markVocabAsMaxDifficulty(projectId, vocabId, timeSpentSec = 0, m
   }
   vocab.answerHistory = appendAnswerHistory(vocab, "revealed", vocab.lastTimeSpent, vocab.lastTested, mode, "revealed");
   vocab.masteryScore = calculateMasteryScore(vocab);
-  Object.assign(vocab, calculateReviewSchedule(vocab, "revealed", vocab.lastTimeSpent, vocab.lastTested, 0.9, mode, "revealed"));
+  Object.assign(vocab, calculateReviewSchedule(vocab, "revealed", vocab.lastTimeSpent, vocab.lastTested, 0.9, mode, "revealed", null, scheduleOptions));
   projects[projectIndex].vocab[vocabIndex] = vocab;
 
   saveProjects(projects);
@@ -1651,16 +1677,36 @@ export async function fetchAndSyncFromSupabase(options = {}) {
         rescue_card: v.rescue_card
       }, index)).map(cloudVocab => {
         const localVocab = localVocabById.get(cloudVocab.id);
-        if (!localVocab || localVocab.lastTested <= cloudVocab.lastTested) return cloudVocab;
+        let resolvedVocab = cloudVocab;
+        let changedFromCloud = false;
 
-        // A delayed fetch must not undo an answer just saved by the quiz.
-        // Keep cloud text/order edits while restoring the newer learning snapshot.
-        const merged = { ...cloudVocab };
-        REVIEW_PROGRESS_FIELDS.forEach(field => { merged[field] = localVocab[field]; });
-        if (!needsOrderRepair || !supportsVocabColumn("order_index")) {
-          repairedCloudVocabPayloads.push(buildVocabUpsertPayload(merged, p.id));
+        if (localVocab && localVocab.lastTested > cloudVocab.lastTested) {
+          // A delayed fetch must not undo an answer just saved by the quiz.
+          // Keep cloud text/order edits while restoring the newer learning snapshot.
+          const merged = { ...cloudVocab };
+          REVIEW_PROGRESS_FIELDS.forEach(field => { merged[field] = localVocab[field]; });
+          resolvedVocab = merged;
+          changedFromCloud = true;
+        } else if (
+          localVocab
+          && localVocab.lastTested === cloudVocab.lastTested
+          && !supportsVocabColumn("mode_memory_states")
+          && Object.keys(localVocab.modeMemoryStates || {}).length > 0
+        ) {
+          resolvedVocab = { ...cloudVocab, modeMemoryStates: localVocab.modeMemoryStates };
         }
-        return merged;
+
+        const repaired = repairStaleOverdueModeStates(resolvedVocab);
+        if (repaired.changed) {
+          const { changed: _ignored, ...patch } = repaired;
+          resolvedVocab = { ...resolvedVocab, ...patch };
+          changedFromCloud = true;
+        }
+
+        if (changedFromCloud && (!needsOrderRepair || !supportsVocabColumn("order_index"))) {
+          repairedCloudVocabPayloads.push(buildVocabUpsertPayload(resolvedVocab, p.id));
+        }
+        return resolvedVocab;
       });
 
       if (needsOrderRepair && supportsVocabColumn("order_index")) {

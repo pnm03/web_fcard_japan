@@ -421,7 +421,8 @@ function checkAnswer() {
   // Cập nhật thống kê vào hệ thống
   if (currentItem.projectId && currentItem.projectId !== "default-kana") {
     try {
-      updateVocabStats(currentItem.projectId, currentItem.id, isCorrect, timeSpentSec);
+      const reviewMode = settings.mode === "jp_to_meaning" ? "jp_to_meaning" : "meaning_to_romaji";
+      updateVocabStats(currentItem.projectId, currentItem.id, isCorrect, timeSpentSec, null, 0.9, reviewMode);
       recordStudyActivity(1, isCorrect ? 1 : 0);
     } catch (e) {}
   }

@@ -5,7 +5,7 @@ import { QuizSession } from "../src/quiz.js";
 import { getModeReviewSchedule, scheduleVocabWithFsrs } from "../src/fsrs-scheduler.js";
 import {
   fetchAndSyncFromSupabase, getProjectById, getReviewStatus,
-  saveProjects, setCloudUser, updateVocabStats
+  initializeStorage, saveProjects, setCloudUser, updateVocabStats
 } from "../src/storage.js";
 import { supabase } from "../src/supabase.js";
 
@@ -67,13 +67,99 @@ test("caller cũ thiếu mode vẫn cập nhật card thay vì bị lịch cũ g
 test("ôn dạng khác giữ lịch đang chờ và khoảng ôn của dạng đó", t => {
   const { clock, answer } = setup(t);
   const first = answer();
-  clock.now += 60 * MINUTE;
+  clock.now += 10 * MINUTE;
   const second = answer("jp_to_meaning");
   const status = getReviewStatus(second, clock.now);
   assert.equal(second.nextReviewAt, first.nextReviewAt);
   assert.equal(second.reviewIntervalHours, first.reviewIntervalHours);
   assert.equal(status.modeReviewSchedule[0].mode, "meaning_to_romaji");
   assert.ok(status.modeReviewSchedule[1].dueAt > clock.now);
+});
+
+test("kiểm tra lại từ quá hạn 5 ngày ở dạng khác (sai hoặc đúng) không bị kẹt quá hạn cũ", t => {
+  const { clock, answer } = setup(t);
+  const first = answer("jp_to_meaning");
+  clock.now = first.nextReviewAt + MINUTE;
+  const scheduled = answer("jp_to_meaning");
+  clock.now = scheduled.nextReviewAt + 5 * 24 * 60 * MINUTE;
+
+  assert.equal(getReviewStatus(scheduled, clock.now).isOverdue, true);
+  assert.match(getReviewStatus(scheduled, clock.now).label, /^Quá hạn 5 ngày$/);
+
+  const failedOtherMode = answer("meaning_to_romaji", "wrong");
+  const afterWrongStatus = getReviewStatus(failedOtherMode, clock.now);
+  assert.equal(failedOtherMode.nextReviewAt, clock.now + 10 * MINUTE);
+  assert.equal(afterWrongStatus.isOverdue, false);
+  assert.equal(afterWrongStatus.isDueSoon, true);
+  assert.equal(afterWrongStatus.label, "Sắp đến hạn trong 10 phút");
+  assert.equal(afterWrongStatus.reviewIntervalHours, 0.17);
+
+  clock.now += 11 * MINUTE;
+  const passedSession = new QuizSession({ vocabIds: ["v"], questionCount: 1, quizMode: "meaning_to_japanese", order: "sequential" });
+  passedSession.startQuestionTimer();
+  clock.now += 2_000;
+  assert.equal(passedSession.submitAnswer("ねこ").status, "correct");
+  const savedAfterPass = getProjectById("p").vocab[0];
+  const afterPassStatus = getReviewStatus(savedAfterPass, clock.now);
+  assert.equal(afterPassStatus.isOverdue, false);
+  assert.ok(savedAfterPass.nextReviewAt > clock.now);
+});
+
+test("sửa dữ liệu đã bị kẹt quá hạn cũ khi đã kiểm tra lại ở dạng khác trên local và cloud", async t => {
+  const { clock } = setup(t);
+  const overdueAt = clock.now - 5 * 24 * 60 * MINUTE;
+  const reviewedAt = clock.now - 5 * MINUTE;
+  const wrongDueAt = reviewedAt + 10 * MINUTE;
+
+  const frozenVocab = {
+    ...WORD,
+    correctCount: 1,
+    wrongCount: 1,
+    timesSeen: 2,
+    lastTested: reviewedAt,
+    nextReviewAt: overdueAt,
+    fsrsDueAt: overdueAt,
+    fsrsLastReviewAt: reviewedAt,
+    modeMemoryStates: {
+      jp_to_meaning: { state: 2, reps: 1, lapses: 0, dueAt: overdueAt, lastReviewAt: overdueAt - 24 * 60 * MINUTE, stability: 1, difficulty: 5 },
+      meaning_to_romaji: { state: 1, reps: 1, lapses: 1, dueAt: wrongDueAt, lastReviewAt: reviewedAt, stability: 0.2, difficulty: 6 }
+    }
+  };
+  saveProjects([{ id: "p", name: "Test", vocab: [frozenVocab] }]);
+  initializeStorage();
+
+  const repairedLocal = getProjectById("p").vocab[0];
+  assert.equal(repairedLocal.nextReviewAt, wrongDueAt);
+  assert.equal(getReviewStatus(repairedLocal, clock.now).isOverdue, false);
+  assert.equal(getReviewStatus(repairedLocal, clock.now).label, "Sắp đến hạn trong 5 phút");
+
+  setCloudUser({ id: "test-user" });
+  const writes = [];
+  t.mock.method(supabase, "from", table => ({
+    select: async () => ({
+      data: table === "projects"
+        ? [{ id: "p", name: "Test", user_id: "test-user" }]
+        : [{
+          id: "v", project_id: "p", user_id: "test-user", japanese: "猫", romaji: "neko", meaning: "mèo",
+          order_index: 0, correct_count: 1, wrong_count: 1, times_seen: 2,
+          last_tested_at: new Date(reviewedAt).toISOString(),
+          next_review_at: new Date(overdueAt).toISOString(),
+          fsrs_due_at: new Date(overdueAt).toISOString(),
+          fsrs_last_review_at: new Date(reviewedAt).toISOString(),
+          mode_memory_states: frozenVocab.modeMemoryStates
+        }],
+      error: null
+    }),
+    upsert: async payload => { writes.push(structuredClone(payload)); return { error: null }; }
+  }));
+
+  await fetchAndSyncFromSupabase();
+  const repairedCloud = getProjectById("p").vocab[0];
+  assert.equal(repairedCloud.nextReviewAt, wrongDueAt);
+  assert.ok(writes.flat().some(payload => (
+    payload.id === "v"
+    && payload.next_review_at === new Date(wrongDueAt).toISOString()
+  )));
 });
 
 test("ôn theo lịch xử lý tất cả dạng quá hạn và đưa từ ra khỏi hàng quá hạn", t => {

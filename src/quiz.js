@@ -951,6 +951,20 @@ export class QuizSession {
     return null;
   }
 
+  getPendingModesForQuestion(question) {
+    if (this.quizMode !== "scheduled" || !question?.vocab?.id) return [];
+    return [...new Set(
+      this.questions
+        .filter(q => (
+          q !== question
+          && q.vocab?.id === question.vocab.id
+          && q.answerState === "unanswered"
+          && q.mode !== question.mode
+        ))
+        .map(q => q.mode)
+    )];
+  }
+
   getCorrectAnswerForQuestion(question) {
     if (!question) return "";
     if (isMeaningAnswerMode(question.mode)) {
@@ -1177,7 +1191,8 @@ export class QuizSession {
       this.desiredRetention,
       question.mode,
       question.answerSignal,
-      this.fsrsParameters
+      this.fsrsParameters,
+      { deferredModes: this.getPendingModesForQuestion(question) }
     );
     if (updatedVocab) Object.assign(question.vocab, updatedVocab);
 
@@ -1293,7 +1308,8 @@ export class QuizSession {
         this.desiredRetention,
         question.mode,
         question.answerSignal,
-        this.fsrsParameters
+        this.fsrsParameters,
+        { deferredModes: this.getPendingModesForQuestion(question) }
       );
       if (updatedVocab) Object.assign(question.vocab, updatedVocab);
 
@@ -1336,7 +1352,8 @@ export class QuizSession {
           this.desiredRetention,
           question.mode,
           question.answerSignal,
-          this.fsrsParameters
+          this.fsrsParameters,
+          { deferredModes: this.getPendingModesForQuestion(question) }
         );
         if (updatedVocab) Object.assign(question.vocab, updatedVocab);
 
