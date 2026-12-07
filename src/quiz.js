@@ -618,6 +618,7 @@ export class QuizSession {
       ? [...new Set(config.quizModes)]
       : ["meaning_to_romaji", "romaji_to_meaning", "jp_to_meaning", "meaning_to_japanese", "audio_to_meaning"];
     this.ensureModeCoverage = config.ensureModeCoverage === true;
+    this.expandDueModes = config.expandDueModes === true;
     this.order = config.order || "random"; // 'sequential', 'random'
     this.allowRetry = config.allowRetry !== false; // mặc định cho phép retry
     this.repeatWrongPractice = config.repeatWrongPractice === true;
@@ -817,11 +818,23 @@ export class QuizSession {
     }
 
     if (this.quizMode === "scheduled") {
-      selectedList = selectedList.flatMap(vocab => {
-        const modes = getScheduledReviewModes(vocab, now);
-        return (modes.length ? modes : ["meaning_to_romaji"])
-          .map(mode => ({ vocab, forcedMode: mode }));
-      });
+      if (this.expandDueModes) {
+        selectedList = selectedList.flatMap(vocab => {
+          const modes = getScheduledReviewModes(vocab, now);
+          return (modes.length ? modes : ["meaning_to_romaji"])
+            .map(mode => ({ vocab, forcedMode: mode }));
+        });
+      } else {
+        const vocabModeUsage = new Map();
+        selectedList = selectedList.map(vocab => {
+          const modes = getScheduledReviewModes(vocab, now);
+          const availableModes = modes.length ? modes : ["meaning_to_romaji"];
+          const usedCount = vocabModeUsage.get(vocab.id) || 0;
+          vocabModeUsage.set(vocab.id, usedCount + 1);
+          const pickedMode = availableModes[usedCount % availableModes.length] || "meaning_to_romaji";
+          return { vocab, forcedMode: pickedMode };
+        });
+      }
     } else if (this.ensureModeCoverage) {
       selectedList = this.vocabPool.flatMap(vocab => (
         this.quizModes.map(mode => ({ vocab, forcedMode: mode }))

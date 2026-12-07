@@ -404,21 +404,24 @@ function startQuizWithVocabIds(vocabIds, message = "", startImmediately = false,
     }
   }
 
-  savedConfig.vocabIds = vocabIds;
-  savedConfig.questionCount = vocabIds.length;
-  savedConfig.quizMode = reviewScheduled ? "scheduled" : (savedConfig.quizMode || "meaning_to_romaji");
-  savedConfig.order = savedConfig.order || "random";
-  savedConfig.allowRetry = savedConfig.allowRetry !== undefined ? savedConfig.allowRetry : true;
-  savedConfig.multiplier = "custom";
-  savedConfig.answerSource = savedConfig.answerSource || "all";
-  localStorage.setItem("nihongo_quiz_config", JSON.stringify(savedConfig));
+  const targetConfig = {
+    ...savedConfig,
+    vocabIds,
+    questionCount: vocabIds.length,
+    quizMode: reviewScheduled ? "scheduled" : (savedConfig.quizMode || "meaning_to_romaji"),
+    order: savedConfig.order || "random",
+    allowRetry: savedConfig.allowRetry !== undefined ? savedConfig.allowRetry : true,
+    multiplier: "custom",
+    answerSource: savedConfig.answerSource || "all"
+  };
 
   if (startImmediately) {
-    quizConfigBackup = savedConfig;
-    startQuiz(savedConfig);
+    quizConfigBackup = targetConfig;
+    startQuiz(targetConfig);
     return;
   }
 
+  localStorage.setItem("nihongo_quiz_config", JSON.stringify(targetConfig));
   switchView("quiz-setup-view");
   if (message) {
     setTimeout(() => alert(message), 100);

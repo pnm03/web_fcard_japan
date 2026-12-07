@@ -162,13 +162,71 @@ test("sửa dữ liệu đã bị kẹt quá hạn cũ khi đã kiểm tra lại
   )));
 });
 
-test("ôn theo lịch xử lý tất cả dạng quá hạn và đưa từ ra khỏi hàng quá hạn", t => {
+test("ôn theo lịch chọn đúng 1 dạng ưu tiên mỗi từ và đưa cả từ ra khỏi hàng quá hạn", t => {
   const { clock, answer } = setup(t);
   answer();
   clock.now += MINUTE;
   answer("jp_to_meaning");
   clock.now += 60 * MINUTE;
+
+  // Mặc định: 1 từ chỉ ra 1 câu (dạng trễ hạn sớm nhất), không lặp 1 từ nhiều lần
   const session = new QuizSession({ vocabIds: ["v"], questionCount: 1, quizMode: "scheduled", order: "random" });
+  assert.equal(session.questions.length, 1);
+  assert.equal(session.questions[0].mode, "meaning_to_romaji");
+
+  session.startQuestionTimer();
+  clock.now += 5_000;
+  const result = session.submitAnswer("neko");
+  assert.equal(result.status, "correct");
+
+  const saved = getProjectById("p").vocab[0];
+  assert.equal(getReviewStatus(saved, clock.now).isOverdue, false);
+  assert.ok(getModeReviewSchedule(saved).every(state => state.dueAt > clock.now));
+});
+
+test("ôn tập 50 từ quá hạn (mỗi từ có 3 dạng quá hạn) chỉ tạo đúng 50 câu hỏi, không nhân thành 150 câu", t => {
+  const { clock } = setup(t);
+  const overdueAt = clock.now - 2 * 24 * 60 * MINUTE;
+  const lastRev = overdueAt - 24 * 60 * MINUTE;
+  const fiftyWords = Array.from({ length: 50 }, (_, idx) => ({
+    id: `w-${idx + 1}`,
+    japanese: `ことば${idx + 1}`,
+    romaji: `kotoba${idx + 1}`,
+    meaning: `từ ${idx + 1}`,
+    correctCount: 3,
+    wrongCount: 0,
+    timesSeen: 3,
+    lastTested: lastRev,
+    nextReviewAt: overdueAt,
+    fsrsDueAt: overdueAt,
+    fsrsLastReviewAt: lastRev,
+    modeMemoryStates: {
+      meaning_to_romaji: { state: 2, reps: 1, lapses: 0, dueAt: overdueAt, lastReviewAt: lastRev, stability: 1, difficulty: 5 },
+      jp_to_meaning: { state: 2, reps: 1, lapses: 0, dueAt: overdueAt + MINUTE, lastReviewAt: lastRev, stability: 1, difficulty: 5 },
+      meaning_to_japanese: { state: 2, reps: 1, lapses: 0, dueAt: overdueAt + 2 * MINUTE, lastReviewAt: lastRev, stability: 1, difficulty: 5 }
+    }
+  }));
+
+  saveProjects([{ id: "p50", name: "Fifty Overdue", vocab: fiftyWords }]);
+
+  const session = new QuizSession({
+    vocabIds: fiftyWords.map(w => w.id),
+    questionCount: 50,
+    quizMode: "scheduled",
+    order: "random"
+  });
+
+  assert.equal(session.questions.length, 50, "50 từ quá hạn phải tạo đúng 50 câu hỏi");
+  assert.equal(new Set(session.questions.map(q => q.vocab.id)).size, 50, "Mỗi từ chỉ xuất hiện đúng 1 lần");
+});
+
+test("expandDueModes: true vẫn hỗ trợ ôn tất cả dạng quá hạn khi được bật tường minh", t => {
+  const { clock, answer } = setup(t);
+  answer();
+  clock.now += MINUTE;
+  answer("jp_to_meaning");
+  clock.now += 60 * MINUTE;
+  const session = new QuizSession({ vocabIds: ["v"], questionCount: 1, quizMode: "scheduled", expandDueModes: true, order: "random" });
   assert.deepEqual(new Set(session.questions.map(q => q.mode)), new Set(["meaning_to_romaji", "jp_to_meaning"]));
   for (const question of session.questions) {
     session.startQuestionTimer();
