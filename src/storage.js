@@ -182,6 +182,91 @@ const DEFAULT_PROJECTS = [
       { id: "v3-43", japanese: "じゃ", romaji: "ja", meaning: "Thế thì, vậy thì", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
       { id: "v3-44", japanese: "[～を]ください", romaji: "[~o] kudasai", meaning: "Cho tôi [~], lấy cho tôi [~]", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 }
     ]
+  },
+  {
+    id: "proj-lesson-4",
+    name: "Từ vựng bài 4",
+    description: "Từ vựng Minna no Nihongo Bài 4: Sắp xếp khoa học theo nhóm liên quan (Động từ sinh hoạt hàng ngày, Địa điểm thành phố, Giờ & Phút, Các buổi & Mốc thời gian, Tần suất 毎～, Thứ trong tuần, Trợ từ khoảng thời gian, Hội thoại lịch sự, Thành phố thế giới).",
+    vocab: [
+      // 1. Động từ sinh hoạt & học tập hàng ngày (trình tự từ sáng đến tối)
+      { id: "v4-1", japanese: "おきます", romaji: "okimasu", meaning: "Dậy, thức dậy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-2", japanese: "はたらきます", romaji: "hatarakimasu", meaning: "Làm việc", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-3", japanese: "べんきょうします", romaji: "benkyoushimasu", meaning: "Học", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-4", japanese: "やすみます", romaji: "yasumimasu", meaning: "Nghỉ, nghỉ ngơi", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-5", japanese: "おわります", romaji: "owarimasu", meaning: "Hết, kết thúc, xong", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-6", japanese: "ねます", romaji: "nemasu", meaning: "Ngủ, đi ngủ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 2. Địa điểm trong thành phố
+      { id: "v4-7", japanese: "デパート", romaji: "depaato", meaning: "Trung tâm mua sắm", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-8", japanese: "ぎんこう", romaji: "ginkou", meaning: "Ngân hàng", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-9", japanese: "ゆうびんきょく", romaji: "yuubinkyoku", meaning: "Bưu điện", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-10", japanese: "としょかん", romaji: "toshokan", meaning: "Thư viện", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-11", japanese: "びじゅつかん", romaji: "bijutsukan", meaning: "Bảo tàng mỹ thuật", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 3. Thời gian: Hiện tại, Giờ, Phút & Sáng/Chiều
+      { id: "v4-12", japanese: "いま", romaji: "ima", meaning: "Bây giờ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-13", japanese: "～じ", romaji: "~ji", meaning: "- giờ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-14", japanese: "なんじ", romaji: "nanji", meaning: "Mấy giờ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-15", japanese: "～ふん（～ぷん）", romaji: "~fun (~pun)", meaning: "- phút", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-16", japanese: "なんぷん", romaji: "nanpun", meaning: "Mấy phút", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-17", japanese: "はん", romaji: "han", meaning: "Rưỡi, nửa", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-18", japanese: "ごぜん", romaji: "gozen", meaning: "Sáng, trước 12 giờ trưa", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-19", japanese: "ごご", romaji: "gogo", meaning: "Chiều, sau 12 giờ trưa", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 4. Các buổi trong ngày & Ngày nghỉ
+      { id: "v4-20", japanese: "あさ", romaji: "asa", meaning: "Buổi sáng, sáng", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-21", japanese: "ひる", romaji: "hiru", meaning: "Buổi trưa, trưa", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-22", japanese: "ばん（よる）", romaji: "ban (yoru)", meaning: "Buổi tối, tối", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-23", japanese: "やすみ", romaji: "yasumi", meaning: "Nghỉ, nghỉ phép, ngày nghỉ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-24", japanese: "ひるやすみ", romaji: "hiruyasumi", meaning: "Nghỉ trưa", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 5. Mốc thời gian theo ngày (trục quá khứ -> hiện tại -> tương lai)
+      { id: "v4-25", japanese: "おととい", romaji: "ototoi", meaning: "Hôm kia", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-26", japanese: "きのう", romaji: "kinou", meaning: "Hôm qua", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-27", japanese: "きょう", romaji: "kyou", meaning: "Hôm nay", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-28", japanese: "あした", romaji: "ashita", meaning: "Ngày mai", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-29", japanese: "あさって", romaji: "asatte", meaning: "Ngày kia", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-30", japanese: "けさ", romaji: "kesa", meaning: "Sáng nay", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-31", japanese: "こんばん", romaji: "konban", meaning: "Tối nay", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 6. Tần suất hàng ngày (毎～)
+      { id: "v4-32", japanese: "まいあさ", romaji: "maiasa", meaning: "Hàng sáng, mỗi sáng", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-33", japanese: "まいばん", romaji: "maiban", meaning: "Hàng tối, mỗi tối", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-34", japanese: "まいにち", romaji: "mainichi", meaning: "Hàng ngày, mỗi ngày", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 7. Các thứ trong tuần & Từ hỏi thứ
+      { id: "v4-35", japanese: "げつようび", romaji: "getsuyoubi", meaning: "Thứ hai", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-36", japanese: "かようび", romaji: "kayoubi", meaning: "Thứ ba", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-37", japanese: "すいようび", romaji: "suiyoubi", meaning: "Thứ tư", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-38", japanese: "もくようび", romaji: "mokuyoubi", meaning: "Thứ năm", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-39", japanese: "きんようび", romaji: "kin'youbi", meaning: "Thứ sáu", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-40", japanese: "どようび", romaji: "doyoubi", meaning: "Thứ bảy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-41", japanese: "にちようび", romaji: "nichiyoubi", meaning: "Chủ Nhật", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-42", japanese: "なんようび", romaji: "nan'youbi", meaning: "Thứ mấy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 8. Trợ từ chỉ khoảng thời gian & Số điện thoại
+      { id: "v4-43", japanese: "～から", romaji: "~kara", meaning: "~ từ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-44", japanese: "～まで", romaji: "~made", meaning: "~ đến", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-45", japanese: "～と～", romaji: "~to~", meaning: "~ và (dùng để nối hai danh từ)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-46", japanese: "ばんごう", romaji: "bangou", meaning: "Số (số điện thoại, số phòng)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-47", japanese: "なんばん", romaji: "nanban", meaning: "Số bao nhiêu, số mấy", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 9. Mẫu câu giao tiếp & Hỏi số điện thoại
+      { id: "v4-48", japanese: "そちら", romaji: "sochira", meaning: "Phía ông bà, ông bà", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-49", japanese: "たいへんですね", romaji: "taihen desu ne", meaning: "Anh chị vất vả quá (dùng để bày tỏ sự thông cảm)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-50", japanese: "えーと", romaji: "eeto", meaning: "Ừ, à (từ đệm trong hội thoại khi đang nghĩ điều muốn nói)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-51", japanese: "おねがいします", romaji: "onegaishimasu", meaning: "Nhờ anh chị, phiền anh chị, xin vui lòng giúp đỡ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-52", japanese: "かしこまりました", romaji: "kashikomarimashita", meaning: "Tôi hiểu rồi ạ, vâng, được rồi ạ", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-53", japanese: "おといあわせのばんごう", romaji: "otoiawase no bangou", meaning: "Số điện thoại mà ông bà muốn hỏi", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-54", japanese: "[どうも] ありがとうございました", romaji: "[doumo] arigatou gozaimashita", meaning: "[Xin] cảm ơn [ông bà]", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+
+      // 10. Các thành phố lớn trên thế giới
+      { id: "v4-55", japanese: "ニューヨーク", romaji: "nyuuyooku", meaning: "New York", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-56", japanese: "ペキン", romaji: "pekin", meaning: "Bắc Kinh", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-57", japanese: "ロンドン", romaji: "rondon", meaning: "Luân Đôn (London)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-58", japanese: "バンコク", romaji: "bankoku", meaning: "Băng Cốc (Bangkok)", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 },
+      { id: "v4-59", japanese: "ロサンゼルス", romaji: "rosanzerusu", meaning: "Los Angeles", correctCount: 0, wrongCount: 0, historyTimes: [], difficultyScore: 0 }
+    ]
   }
 ];
 
@@ -827,7 +912,7 @@ function markProjectManuallyReordered(projectId) {
 
 function extractVocabIdSortKey(vocabId) {
   const id = String(vocabId || "");
-  const lessonMatch = id.match(/^(?:v2-|v3-|v|n)(\d+)$/);
+  const lessonMatch = id.match(/^(?:v2-|v3-|v4-|v|n)(\d+)$/);
   if (lessonMatch) return Number(lessonMatch[1]);
   const tsMatch = id.match(/^v-(\d{10,})-/);
   if (tsMatch) return Number(tsMatch[1]);
@@ -903,61 +988,42 @@ export function initializeStorage() {
       const existing = JSON.parse(localStorage.getItem(storageKey)) || [];
       let changed = false;
 
-      const seedKey = `nihongo_seeded_proj_lesson_2_${storageKey}`;
-      if (!localStorage.getItem(seedKey)) {
-        const lesson2Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-2");
-        if (lesson2Proj && !existing.some(p => p.id === "proj-lesson-2" || p.name === "Từ vựng bài 2")) {
-          existing.push(lesson2Proj);
-          changed = true;
-        }
-        localStorage.setItem(seedKey, "1");
-      }
+      const lessonSeeds = [
+        { projectId: "proj-lesson-2", seedPrefix: "nihongo_seeded_proj_lesson_2", repairPrefix: "nihongo_repaired_lesson_2_order_v2" },
+        { projectId: "proj-lesson-3", seedPrefix: "nihongo_seeded_proj_lesson_3", repairPrefix: "nihongo_repaired_lesson_3_order" },
+        { projectId: "proj-lesson-4", seedPrefix: "nihongo_seeded_proj_lesson_4", repairPrefix: "nihongo_repaired_lesson_4_order" }
+      ];
 
-      const repairKey = `nihongo_repaired_lesson_2_order_v2_${storageKey}`;
-      if (!localStorage.getItem(repairKey) && !isProjectManuallyReordered("proj-lesson-2")) {
-        const lesson2Index = existing.findIndex(p => p.id === "proj-lesson-2");
-        if (lesson2Index !== -1 && Array.isArray(existing[lesson2Index].vocab)) {
-          const defaultLesson2 = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-2");
-          const defaultOrderMap = new Map((defaultLesson2?.vocab || []).map((v, idx) => [v.id, idx]));
-          const repairedVocab = [...existing[lesson2Index].vocab].sort((a, b) => {
-            const aIdx = defaultOrderMap.has(a.id) ? defaultOrderMap.get(a.id) : Number.POSITIVE_INFINITY;
-            const bIdx = defaultOrderMap.has(b.id) ? defaultOrderMap.get(b.id) : Number.POSITIVE_INFINITY;
-            if (aIdx !== bIdx) return aIdx - bIdx;
-            return (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
-          }).map((v, idx) => ({ ...v, orderIndex: idx }));
-          existing[lesson2Index] = { ...existing[lesson2Index], vocab: repairedVocab };
-          changed = true;
-        }
-        localStorage.setItem(repairKey, "1");
-      }
+      lessonSeeds.forEach(({ projectId, seedPrefix, repairPrefix }) => {
+        const defaultProj = DEFAULT_PROJECTS.find(p => p.id === projectId);
+        if (!defaultProj) return;
 
-      const seedKeyLesson3 = `nihongo_seeded_proj_lesson_3_${storageKey}`;
-      if (!localStorage.getItem(seedKeyLesson3)) {
-        const lesson3Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
-        if (lesson3Proj && !existing.some(p => p.id === "proj-lesson-3" || p.name === "Từ vựng bài 3")) {
-          existing.push(lesson3Proj);
-          changed = true;
+        const seedKey = `${seedPrefix}_${storageKey}`;
+        if (!localStorage.getItem(seedKey)) {
+          if (!existing.some(p => p.id === projectId || p.name === defaultProj.name)) {
+            existing.push(defaultProj);
+            changed = true;
+          }
+          localStorage.setItem(seedKey, "1");
         }
-        localStorage.setItem(seedKeyLesson3, "1");
-      }
 
-      const repairKeyLesson3 = `nihongo_repaired_lesson_3_order_${storageKey}`;
-      if (!localStorage.getItem(repairKeyLesson3) && !isProjectManuallyReordered("proj-lesson-3")) {
-        const lesson3Index = existing.findIndex(p => p.id === "proj-lesson-3");
-        if (lesson3Index !== -1 && Array.isArray(existing[lesson3Index].vocab)) {
-          const defaultLesson3 = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
-          const defaultOrderMap = new Map((defaultLesson3?.vocab || []).map((v, idx) => [v.id, idx]));
-          const repairedVocab = [...existing[lesson3Index].vocab].sort((a, b) => {
-            const aIdx = defaultOrderMap.has(a.id) ? defaultOrderMap.get(a.id) : Number.POSITIVE_INFINITY;
-            const bIdx = defaultOrderMap.has(b.id) ? defaultOrderMap.get(b.id) : Number.POSITIVE_INFINITY;
-            if (aIdx !== bIdx) return aIdx - bIdx;
-            return (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
-          }).map((v, idx) => ({ ...v, orderIndex: idx }));
-          existing[lesson3Index] = { ...existing[lesson3Index], vocab: repairedVocab };
-          changed = true;
+        const repairKey = `${repairPrefix}_${storageKey}`;
+        if (!localStorage.getItem(repairKey) && !isProjectManuallyReordered(projectId)) {
+          const projIndex = existing.findIndex(p => p.id === projectId);
+          if (projIndex !== -1 && Array.isArray(existing[projIndex].vocab)) {
+            const defaultOrderMap = new Map((defaultProj.vocab || []).map((v, idx) => [v.id, idx]));
+            const repairedVocab = [...existing[projIndex].vocab].sort((a, b) => {
+              const aIdx = defaultOrderMap.has(a.id) ? defaultOrderMap.get(a.id) : Number.POSITIVE_INFINITY;
+              const bIdx = defaultOrderMap.has(b.id) ? defaultOrderMap.get(b.id) : Number.POSITIVE_INFINITY;
+              if (aIdx !== bIdx) return aIdx - bIdx;
+              return (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
+            }).map((v, idx) => ({ ...v, orderIndex: idx }));
+            existing[projIndex] = { ...existing[projIndex], vocab: repairedVocab };
+            changed = true;
+          }
+          localStorage.setItem(repairKey, "1");
         }
-        localStorage.setItem(repairKeyLesson3, "1");
-      }
+      });
 
       const repairStaleModeKey = `nihongo_repaired_stale_mode_due_v1_${storageKey}`;
       if (!localStorage.getItem(repairStaleModeKey)) {

@@ -422,7 +422,11 @@ function getJapaneseDisplayText(japaneseText) {
     const content = match[1].trim();
     const hasKanji = /[\u4E00-\u9FAF]/.test(content);
     if (!hasKanji) {
-      return content;
+      const outside = japaneseText.replace(/\([^)]+\)/g, "").replace(/（[^）]+）/g, "").trim();
+      if (/[\u4E00-\u9FAF]/.test(outside)) {
+        return content;
+      }
+      return japaneseText.trim();
     }
   }
 
@@ -435,6 +439,7 @@ function normalizeJapaneseAnswer(str) {
     .trim()
     .replace(/\s+/g, "")
     .replace(/[~～〜、。，．・]/g, "")
+    .replace(/^-+|-+$/g, "")
     .replace(/[[\]［］()（）]/g, "");
 }
 
@@ -507,6 +512,7 @@ function getJapaneseAnswerCandidates(vocab) {
     rawRomaji,
     cleanRomaji,
     unbracketedRomaji,
+    rawRomaji.replace(/'/g, "n"),
     ...bracketRomajiAliases
   ].filter(Boolean);
 

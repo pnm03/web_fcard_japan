@@ -144,7 +144,11 @@ export function cleanToKanaOnly(japaneseText) {
     const content = match[1].trim();
     const hasKanji = /[\u4E00-\u9FAF]/.test(content);
     if (!hasKanji) {
-      return content;
+      const outside = japaneseText.replace(/\([^)]+\)/g, "").replace(/（[^）]+）/g, "").trim();
+      if (/[\u4E00-\u9FAF]/.test(outside)) {
+        return content;
+      }
+      return japaneseText.trim();
     } else {
       return japaneseText.replace(/\([^)]+\)/g, "").replace(/（[^）]+）/g, "").trim();
     }
@@ -179,8 +183,8 @@ export function cleanJapaneseForSpeech(japaneseText) {
   // 2. Xóa các dấu ngoặc vuông nhưng GIỮ chữ bên trong: "[カセット] テープ" -> "カセット テープ"
   text = text.replace(/[[\]［］]/g, " ").trim();
 
-  // 3. Xóa dấu sóng / tilde biểu thị từ nối: "この～" -> "この", "～ご" -> "ご"
-  text = text.replace(/[~～〜]/g, " ").trim();
+  // 3. Xóa dấu sóng / tilde và gạch nối đầu/cuối biểu thị từ nối: "この～" -> "この", "－じ" -> "じ"
+  text = text.replace(/[~～〜]/g, " ").replace(/^[-－–—\s]+|[-－–—\s]+$/g, "").trim();
 
   // 4. Chuẩn hóa dấu gạch ngang ASCII '-' ở giữa hoặc sau chữ Kana thành trường âm 'ー'
   text = text.replace(/([\u3040-\u30FF])-([\u3040-\u30FF])/g, "$1ー$2");

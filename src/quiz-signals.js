@@ -47,12 +47,18 @@ export function getRomajiAnswerMatch(userAnswer, correctAnswer) {
   const rawCorrect = String(correctAnswer || "");
   const bracketMatches = [...rawCorrect.matchAll(/\[([^\]]+)\]|［([^］]+)］/g)];
   const bracketAliases = bracketMatches.map(m => (m[1] || m[2] || "").trim()).filter(Boolean);
+  const parenMatches = [...rawCorrect.matchAll(/\(([^)]+)\)|（([^）]+)）/g)];
+  const parenAliases = parenMatches.map(m => (m[1] || m[2] || "").trim()).filter(Boolean);
 
   const candidates = [
     rawCorrect,
+    rawCorrect.replace(/'/g, "n"),
     rawCorrect.replace(/\[[^\]]*\]/g, "").replace(/［[^］]*］/g, ""),
-    rawCorrect.replace(/[[\]［］]/g, ""),
-    ...bracketAliases
+    rawCorrect.replace(/\([^)]*\)/g, "").replace(/（[^）]*）/g, ""),
+    rawCorrect.replace(/\[[^\]]*\]|\([^)]*\)|［[^］]*］|（[^）]*）/g, ""),
+    rawCorrect.replace(/[[\]［］()（）]/g, ""),
+    ...bracketAliases,
+    ...parenAliases
   ].map(normalizeRomajiAnswer).filter(Boolean);
 
   for (const candidate of candidates) {
