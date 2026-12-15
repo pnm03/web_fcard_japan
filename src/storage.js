@@ -979,6 +979,27 @@ export function resolveCloudProjectVocabOrder(
   return { orderedVocab: sorted, needsOrderRepair: false };
 }
 
+const BUILTIN_LESSON_SEEDS = [
+  {
+    projectId: "proj-lesson-2",
+    seedPrefix: "nihongo_seeded_proj_lesson_2",
+    cloudSeedPrefix: "nihongo_cloud_seed_proj_lesson_2",
+    repairPrefix: "nihongo_repaired_lesson_2_order_v2"
+  },
+  {
+    projectId: "proj-lesson-3",
+    seedPrefix: "nihongo_seeded_proj_lesson_3",
+    cloudSeedPrefix: "nihongo_cloud_seed_proj_lesson_3",
+    repairPrefix: "nihongo_repaired_lesson_3_order"
+  },
+  {
+    projectId: "proj-lesson-4",
+    seedPrefix: "nihongo_seeded_proj_lesson_4_v2",
+    cloudSeedPrefix: "nihongo_cloud_seed_proj_lesson_4",
+    repairPrefix: "nihongo_repaired_lesson_4_order"
+  }
+];
+
 export function initializeStorage() {
   const storageKey = getProjectsStorageKey();
   if (!localStorage.getItem(storageKey)) {
@@ -988,13 +1009,7 @@ export function initializeStorage() {
       const existing = JSON.parse(localStorage.getItem(storageKey)) || [];
       let changed = false;
 
-      const lessonSeeds = [
-        { projectId: "proj-lesson-2", seedPrefix: "nihongo_seeded_proj_lesson_2", repairPrefix: "nihongo_repaired_lesson_2_order_v2" },
-        { projectId: "proj-lesson-3", seedPrefix: "nihongo_seeded_proj_lesson_3", repairPrefix: "nihongo_repaired_lesson_3_order" },
-        { projectId: "proj-lesson-4", seedPrefix: "nihongo_seeded_proj_lesson_4", repairPrefix: "nihongo_repaired_lesson_4_order" }
-      ];
-
-      lessonSeeds.forEach(({ projectId, seedPrefix, repairPrefix }) => {
+      BUILTIN_LESSON_SEEDS.forEach(({ projectId, seedPrefix, repairPrefix }) => {
         const defaultProj = DEFAULT_PROJECTS.find(p => p.id === projectId);
         if (!defaultProj) return;
 
@@ -1797,47 +1812,37 @@ export async function fetchAndSyncFromSupabase(options = {}) {
       });
     }
 
-    const hasLesson2 = mergedProjects.some(p => p.id === "proj-lesson-2" || p.name === "Từ vựng bài 2");
-    const cloudSeedKey = `nihongo_cloud_seed_proj_lesson_2_${userId || "user"}`;
-    if (!hasLesson2 && !localStorage.getItem(cloudSeedKey)) {
-      const lesson2Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-2");
-      if (lesson2Proj) {
-        const normalizedLesson2 = {
-          ...lesson2Proj,
-          vocab: normalizeVocabList(lesson2Proj.vocab || [])
+    BUILTIN_LESSON_SEEDS.forEach(({ projectId, cloudSeedPrefix }) => {
+      const defaultProj = DEFAULT_PROJECTS.find(p => p.id === projectId);
+      if (!defaultProj) return;
+      const hasProject = mergedProjects.some(p => p.id === projectId || p.name === defaultProj.name);
+      const cloudSeedKey = `${cloudSeedPrefix}_${userId || "user"}`;
+      if (!hasProject && !localStorage.getItem(cloudSeedKey)) {
+        const normalizedProj = {
+          ...defaultProj,
+          ...(userId ? { userId } : {}),
+          vocab: normalizeVocabList(defaultProj.vocab || [])
         };
-        mergedProjects.push(normalizedLesson2);
+        mergedProjects.push(normalizedProj);
         localStorage.setItem(cloudSeedKey, "1");
         safeSync(async () => {
-          await supabase.from("projects").upsert(buildProjectUpsertPayload(normalizedLesson2));
-          const vocabToUpload = normalizedLesson2.vocab.map(v => buildVocabUpsertPayload(v, normalizedLesson2.id));
-          if (vocabToUpload.length > 0) {
-            await supabase.from("vocab").upsert(vocabToUpload);
+          try {
+            const { error: projErr } = await supabase
+              .from("projects")
+              .upsert(buildProjectUpsertPayload(normalizedProj));
+            if (projErr) throw projErr;
+            const vocabToUpload = normalizedProj.vocab.map(v => buildVocabUpsertPayload(v, normalizedProj.id));
+            if (vocabToUpload.length > 0) {
+              const { error: vocabErr } = await supabase.from("vocab").upsert(vocabToUpload);
+              if (vocabErr) throw vocabErr;
+            }
+          } catch (err) {
+            localStorage.removeItem(cloudSeedKey);
+            throw err;
           }
         });
       }
-    }
-
-    const hasLesson3 = mergedProjects.some(p => p.id === "proj-lesson-3" || p.name === "Từ vựng bài 3");
-    const cloudSeedKeyLesson3 = `nihongo_cloud_seed_proj_lesson_3_${userId || "user"}`;
-    if (!hasLesson3 && !localStorage.getItem(cloudSeedKeyLesson3)) {
-      const lesson3Proj = DEFAULT_PROJECTS.find(p => p.id === "proj-lesson-3");
-      if (lesson3Proj) {
-        const normalizedLesson3 = {
-          ...lesson3Proj,
-          vocab: normalizeVocabList(lesson3Proj.vocab || [])
-        };
-        mergedProjects.push(normalizedLesson3);
-        localStorage.setItem(cloudSeedKeyLesson3, "1");
-        safeSync(async () => {
-          await supabase.from("projects").upsert(buildProjectUpsertPayload(normalizedLesson3));
-          const vocabToUpload = normalizedLesson3.vocab.map(v => buildVocabUpsertPayload(v, normalizedLesson3.id));
-          if (vocabToUpload.length > 0) {
-            await supabase.from("vocab").upsert(vocabToUpload);
-          }
-        });
-      }
-    }
+    });
 
     const hasDataChanged = JSON.stringify(currentLocalProjects) !== JSON.stringify(mergedProjects);
 

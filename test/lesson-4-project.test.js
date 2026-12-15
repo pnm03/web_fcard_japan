@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  fetchAndSyncFromSupabase,
   getProjects,
   initializeStorage,
-  resolveCloudProjectVocabOrder
+  resolveCloudProjectVocabOrder,
+  setCloudUser
 } from "../src/storage.js";
+import { supabase } from "../src/supabase.js";
 import { QuizSession, getRomajiAnswerMatch } from "../src/quiz.js";
 import { cleanJapaneseForSpeech, cleanToKanaOnly, speakJapanese } from "../src/ui.js";
 
@@ -159,4 +162,49 @@ test("Quiz Matching & Hiển thị Kana/TTS cho các từ đặc biệt Bài 4",
   assert.equal(checkVi("v4-54", "xin cám ơn ông bà"), "correct");
   assert.equal(checkVi("v4-57", "london"), "correct");
   assert.equal(checkVi("v4-58", "bangkok"), "correct");
+});
+
+test("fetchAndSyncFromSupabase: Tự động bổ sung và đồng bộ Từ vựng bài 4 khi tài khoản cloud chưa có bài 4", async t => {
+  setupMockLocalStorage({
+    "nihongo_seeded_proj_lesson_4_nihongo_flashcard_projects_cloud-u1": "1"
+  });
+  setCloudUser({ id: "cloud-u1", email: "user@example.com" });
+  t.after(() => { setCloudUser(null); });
+
+  const uploadedProjects = [];
+  const uploadedVocab = [];
+
+  t.mock.method(supabase, "from", table => ({
+    select: async () => ({
+      data: table === "projects"
+        ? [
+          { id: "proj-lesson-2", name: "Từ vựng bài 2", user_id: "cloud-u1" },
+          { id: "proj-lesson-3", name: "Từ vựng bài 3", user_id: "cloud-u1" }
+        ]
+        : [],
+      error: null
+    }),
+    upsert: async payload => {
+      const rows = Array.isArray(payload) ? payload : [payload];
+      if (table === "projects") uploadedProjects.push(...rows);
+      if (table === "vocab") uploadedVocab.push(...rows);
+      return { error: null };
+    }
+  }));
+
+  const res = await fetchAndSyncFromSupabase({ manual: false });
+  assert.equal(res.changed, true);
+
+  const projectsAfterSync = getProjects();
+  const lesson4 = projectsAfterSync.find(p => p.id === "proj-lesson-4");
+  assert.ok(lesson4, "Tài khoản đăng nhập cloud phải tự động có dự án Từ vựng bài 4 sau khi sync");
+  assert.equal(lesson4.vocab.length, 59);
+
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.ok(uploadedProjects.some(p => p.id === "proj-lesson-4"), "Phải đẩy dự án Từ vựng bài 4 lên Supabase");
+  assert.equal(
+    uploadedVocab.filter(v => v.project_id === "proj-lesson-4").length,
+    59,
+    "Phải đẩy đủ 59 từ vựng bài 4 lên Supabase"
+  );
 });
