@@ -761,29 +761,34 @@ export class QuizSession {
         selectedList = this.vocabPool.slice(0, N);
       }
     } else {
-      // N > M: Đảm bảo mỗi từ xuất hiện ít nhất 1 lần
-      // Bước 1: Lấy toàn bộ M từ (đảm bảo xuất hiện đủ)
-      selectedList = [...this.vocabPool];
+      // N > M: Phân bổ đều theo từng vòng để mọi từ đều lặp lại cân bằng,
+      // phần dư (N % M) chọn theo trọng số không hoàn lại để không dồn toàn bộ vào 1 từ.
+      const fullRounds = Math.floor(N / M);
+      const remainder = N % M;
 
-      // Bước 2: Bổ sung N - M slot bằng weighted random (cho phép lặp theo trọng số)
-      const extraCount = N - M;
-      const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-
-      for (let k = 0; k < extraCount; k++) {
-        // Weighted random pick
-        let r = Math.random() * totalWeight;
-        let chosen = 0;
-        for (let i = 0; i < M; i++) {
-          r -= weights[i];
-          if (r <= 0) {
-            chosen = i;
-            break;
+      for (let round = 0; round < fullRounds; round++) {
+        if (this.order === "random") {
+          const roundItems = [...this.vocabPool];
+          for (let i = roundItems.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [roundItems[i], roundItems[j]] = [roundItems[j], roundItems[i]];
           }
+          selectedList.push(...roundItems);
+        } else {
+          selectedList.push(...this.vocabPool);
         }
-        selectedList.push(this.vocabPool[chosen]);
       }
 
-      // Bước 3: Fisher-Yates shuffle toàn bộ
+      if (remainder > 0) {
+        const extraItems = this._weightedSampleWithoutReplacement(this.vocabPool, weights, remainder);
+        if (this.order === "sequential") {
+          const poolIndexMap = new Map(this.vocabPool.map((item, idx) => [item.id, idx]));
+          extraItems.sort((a, b) => (poolIndexMap.get(a.id) ?? 0) - (poolIndexMap.get(b.id) ?? 0));
+        }
+        selectedList.push(...extraItems);
+      }
+
+      // Fisher-Yates shuffle toàn bộ ở chế độ ngẫu nhiên (vẫn giữ nguyên số lần xuất hiện cân bằng)
       if (this.order === "random") {
         for (let i = selectedList.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));

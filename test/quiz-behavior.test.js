@@ -100,3 +100,72 @@ test("chế độ Local lưu câu trả lời mà không gửi lên Supabase", t
   assert.equal(ctx.saved().timesSeen, 1);
   assert.equal(ctx.cloudCalls.mock.callCount(), 0);
 });
+
+test("N > M (ví dụ 3 từ x 6 câu) phân bổ cân bằng các vòng cho cả sequential và random", t => {
+  setup(t);
+  saveProjects([{
+    id: "p3",
+    name: "Three Words",
+    vocab: [
+      { id: "w1", japanese: "あさ", romaji: "asa", meaning: "sáng", wrongCount: 50, difficultyScore: 100, lastAnswerState: "wrong" },
+      { id: "w2", japanese: "ひる", romaji: "hiru", meaning: "trưa", correctCount: 10, streakCorrect: 5, masteryScore: 95 },
+      { id: "w3", japanese: "よる", romaji: "yoru", meaning: "tối", correctCount: 10, streakCorrect: 5, masteryScore: 95 }
+    ]
+  }]);
+
+  // 1. Sequential 3 từ x 6 câu -> đúng 2 vòng lặp lần lượt [w1, w2, w3, w1, w2, w3]
+  const seqSession = new QuizSession({
+    vocabIds: ["w1", "w2", "w3"],
+    questionCount: 6,
+    quizMode: "meaning_to_japanese",
+    order: "sequential"
+  });
+  assert.deepEqual(
+    seqSession.questions.map(q => q.vocab.id),
+    ["w1", "w2", "w3", "w1", "w2", "w3"],
+    "Lần lượt 6 câu cho 3 từ phải đi đủ 2 vòng [w1, w2, w3, w1, w2, w3]"
+  );
+
+  // 2. Sequential với phần dư (3 từ, 5 câu) -> đủ 3 từ vòng 1 + 2 từ khác nhau theo thứ tự ở vòng 2
+  const seqRemainderSession = new QuizSession({
+    vocabIds: ["w1", "w2", "w3"],
+    questionCount: 5,
+    quizMode: "meaning_to_japanese",
+    order: "sequential"
+  });
+  const seqRemIds = seqRemainderSession.questions.map(q => q.vocab.id);
+  assert.deepEqual(seqRemIds.slice(0, 3), ["w1", "w2", "w3"]);
+  assert.equal(new Set(seqRemIds.slice(3)).size, 2, "Phần dư 2 câu phải là 2 từ khác nhau, không lặp lại 1 từ");
+
+  // 3. Random 3 từ x 6 câu -> mỗi từ xuất hiện đúng 2 lần và không đứng cạnh nhau (kể cả khi w1 cực yếu)
+  for (let run = 0; run < 10; run++) {
+    const randSession = new QuizSession({
+      vocabIds: ["w1", "w2", "w3"],
+      questionCount: 6,
+      quizMode: "meaning_to_japanese",
+      order: "random"
+    });
+    const ids = randSession.questions.map(q => q.vocab.id);
+    const counts = ids.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 0) + 1 }), {});
+    assert.deepEqual(counts, { w1: 2, w2: 2, w3: 2 }, "Mỗi từ phải xuất hiện đúng 2 lần trong 6 câu");
+    for (let i = 1; i < ids.length; i++) {
+      assert.notEqual(ids[i], ids[i - 1], "Không được lặp 2 câu liên tiếp cùng từ");
+    }
+  }
+
+  // 4. Random với phần dư (3 từ, 8 câu) -> mỗi từ xuất hiện 2 hoặc 3 lần (chênh tối đa 1)
+  const randEight = new QuizSession({
+    vocabIds: ["w1", "w2", "w3"],
+    questionCount: 8,
+    quizMode: "meaning_to_japanese",
+    order: "random"
+  });
+  const eightCounts = randEight.questions.reduce((acc, q) => ({
+    ...acc,
+    [q.vocab.id]: (acc[q.vocab.id] || 0) + 1
+  }), {});
+  assert.deepEqual(Object.keys(eightCounts).sort(), ["w1", "w2", "w3"]);
+  Object.values(eightCounts).forEach(count => {
+    assert.ok(count >= 2 && count <= 3, `Mỗi từ trong 8 câu phải xuất hiện 2 hoặc 3 lần, thực tế: ${count}`);
+  });
+});
