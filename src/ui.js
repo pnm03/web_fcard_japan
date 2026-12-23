@@ -45,6 +45,7 @@ import {
 } from "./account.js";
 import { QuizSession } from "./quiz.js";
 import { QuizFocusMode } from "./quiz-focus.js";
+import { SheetsStealthController } from "./sheets-stealth.js";
 import { MEMORY_MODE_LABELS, getModeReviewSchedule } from "./fsrs-scheduler.js";
 import {
   recordGoalQuizReport,
@@ -78,12 +79,14 @@ let quizKanaImeController = null;
 let quizTimerInterval = null;
 let quizAutoNextTimeout = null;
 let quizFocusMode = null;
+let sheetsStealth = null;
 
 function stopQuizSession() {
   if (quizTimerInterval) clearInterval(quizTimerInterval);
   clearQuizAutoNext();
   activeQuizSession = null;
   quizFocusMode?.stop();
+  sheetsStealth?.deactivate();
 }
 
 function leaveFocusedQuiz() {
@@ -301,6 +304,9 @@ function speakJapaneseViaSpeechSynthesis(cleanText, isManual = false, retryCount
 
 export function speakJapanese(text, isManual = false, retryCount = 0) {
   const isQuizActive = typeof document !== "undefined" && document.getElementById("quiz-active-view")?.classList.contains("active");
+  if (!isManual && sheetsStealth?.isActive()) {
+    return;
+  }
   if (!isManual && isQuizActive && typeof quizActiveSettings !== "undefined" && quizActiveSettings.disableTts) {
     return;
   }
@@ -2040,6 +2046,7 @@ export function switchView(viewId, options = {}) {
   if (viewId !== "quiz-active-view") {
     if (quizTimerInterval) clearInterval(quizTimerInterval);
     clearQuizAutoNext();
+    sheetsStealth?.deactivate();
   }
 
   // Tắt camera và microphone phần cứng của OmeNihongo khi chuyển sang view khác
@@ -4997,6 +5004,7 @@ function setupQuizConfig(preselectedProjectId = null) {
   let restoredAllowRetry = true;
   let restoredRepeatWrongPractice = false;
   let restoredFocusMode = false;
+  let restoredSheetsStealth = false;
   let restoredMultiplier = "custom";
   let restoredAnswerSource = "all";
 
@@ -5030,6 +5038,7 @@ function setupQuizConfig(preselectedProjectId = null) {
         restoredRepeatWrongPractice = savedConfig.repeatWrongPractice;
       }
       restoredFocusMode = savedConfig.focusMode === true;
+      restoredSheetsStealth = savedConfig.sheetsStealth === true;
       if (savedConfig.multiplier !== undefined) {
         restoredMultiplier = savedConfig.multiplier;
       }
@@ -5082,6 +5091,8 @@ function setupQuizConfig(preselectedProjectId = null) {
   const answerSourceSelect = document.getElementById("quiz-setup-answer-source");
   const focusModeCb = document.getElementById("quiz-setup-focus-mode");
   if (focusModeCb) focusModeCb.checked = restoredFocusMode;
+  const sheetsStealthCb = document.getElementById("quiz-setup-sheets-stealth");
+  if (sheetsStealthCb) sheetsStealthCb.checked = restoredSheetsStealth;
   if (answerSourceSelect) {
     answerSourceSelect.value = restoredAnswerSource;
   }
@@ -5134,6 +5145,7 @@ function saveCurrentQuizConfig() {
     allowRetry: allowRetry,
     repeatWrongPractice: repeatWrongPractice,
     focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
+    sheetsStealth: document.getElementById("quiz-setup-sheets-stealth")?.checked === true,
     multiplier: quizMultiplier,
     answerSource: answerSource
   };
@@ -5295,6 +5307,7 @@ function setupQuizConfigEvents() {
   }
 
   document.getElementById("quiz-setup-focus-mode")?.addEventListener("change", saveCurrentQuizConfig);
+  document.getElementById("quiz-setup-sheets-stealth")?.addEventListener("change", saveCurrentQuizConfig);
 
   // Sự kiện mở modal chọn từ vựng
   const selectVocabBtn = document.getElementById("quiz-setup-select-vocab-btn");
@@ -5534,6 +5547,7 @@ function setupQuizConfigEvents() {
         allowRetry: allowRetry,
         repeatWrongPractice: repeatWrongPractice,
         focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
+        sheetsStealth: document.getElementById("quiz-setup-sheets-stealth")?.checked === true,
         answerSource: answerSource
       };
 
@@ -5576,6 +5590,7 @@ function setupQuizConfigEvents() {
         allowRetry: allowRetry,
         repeatWrongPractice: repeatWrongPractice,
         focusMode: document.getElementById("quiz-setup-focus-mode")?.checked === true,
+        sheetsStealth: document.getElementById("quiz-setup-sheets-stealth")?.checked === true,
         answerSource: answerSource
       };
 
@@ -5804,8 +5819,16 @@ if (typeof window !== "undefined" && window.electronAPI && window.electronAPI.on
 function startQuiz(config) {
   if (!leaveFocusedQuiz()) return;
   let focusMode = config.focusMode;
-  if (focusMode === undefined) {
-    try { focusMode = JSON.parse(localStorage.getItem("nihongo_quiz_config") || "{}").focusMode === true; } catch { focusMode = false; }
+  let useSheetsStealth = config.sheetsStealth;
+  if (focusMode === undefined || useSheetsStealth === undefined) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("nihongo_quiz_config") || "{}");
+      if (focusMode === undefined) focusMode = saved.focusMode === true;
+      if (useSheetsStealth === undefined) useSheetsStealth = saved.sheetsStealth === true;
+    } catch {
+      if (focusMode === undefined) focusMode = false;
+      if (useSheetsStealth === undefined) useSheetsStealth = false;
+    }
   }
   clearQuizAutoNext();
   isQuizTransitioning = false;
@@ -5820,6 +5843,14 @@ function startQuiz(config) {
   switchView("quiz-active-view");
   applyQuizActiveSettingsUI();
   activeQuizSession.startQuestionTimer();
+
+  if (useSheetsStealth && sheetsStealth) {
+    if (quizTimerInterval) clearInterval(quizTimerInterval);
+    sheetsStealth.activate(activeQuizSession);
+    return;
+  }
+
+  sheetsStealth?.deactivate();
   renderCurrentQuestion();
   if (focusMode) quizFocusMode?.start();
 }
@@ -6677,6 +6708,65 @@ function setupQuizActiveEvents() {
     }
   });
   document.getElementById("quiz-focus-fullscreen-btn").onclick = () => quizFocusMode.requestFullscreen();
+
+  sheetsStealth = new SheetsStealthController({
+    cleanToKanaOnly,
+    prefersKatakanaInput,
+    getCorrectAnswerForDisplay: getQuizCorrectAnswerForDisplay,
+    speakJapanese,
+    onRevealAnswer: (question) => {
+      const updatedVocab = markVocabAsMaxDifficulty(
+        question.vocab.projectId,
+        question.vocab.id,
+        question.timeSpent,
+        question.mode,
+        { deferredModes: activeQuizSession?.getPendingModesForQuestion?.(question) || [] }
+      );
+      if (updatedVocab) Object.assign(question.vocab, updatedVocab);
+    },
+    onCompleteSession: (report) => {
+      quizFocusMode?.stop();
+      clearQuizAutoNext();
+      if (quizTimerInterval) clearInterval(quizTimerInterval);
+      lastGoalQuizResult = activeGoalQuizContext
+        ? recordGoalQuizReport(activeGoalQuizContext, report)
+        : null;
+      lastCompletedGoalContext = activeGoalQuizContext;
+      try {
+        addAquariumCoins(20);
+      } catch (e) {}
+    },
+    onRestartSession: () => {
+      if (quizConfigBackup) {
+        startQuiz({ ...quizConfigBackup, sheetsStealth: true });
+      } else {
+        switchView("quiz-setup-view");
+      }
+    },
+    onOpenFullReport: (report) => {
+      if (report) {
+        renderQuizReport(report, lastGoalQuizResult);
+        switchView("quiz-report-view");
+      } else {
+        switchView("quiz-setup-view");
+      }
+    },
+    onExitToApp: () => {
+      stopQuizSession();
+      switchView("quiz-setup-view");
+    }
+  });
+
+  const switchSheetsBtn = document.getElementById("quiz-switch-sheets-btn");
+  if (switchSheetsBtn) {
+    switchSheetsBtn.onclick = () => {
+      if (!activeQuizSession || activeQuizSession.completed) return;
+      clearQuizAutoNext();
+      if (quizTimerInterval) clearInterval(quizTimerInterval);
+      quizFocusMode?.stop();
+      sheetsStealth?.activate(activeQuizSession);
+    };
+  }
   const submitBtn = document.getElementById("quiz-submit-btn");
   const nextBtn = document.getElementById("quiz-next-btn");
   const inputEl = document.getElementById("quiz-answer-input");
@@ -6728,6 +6818,7 @@ function setupQuizActiveEvents() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (sheetsStealth?.isActive()) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && document.getElementById("quiz-active-view").classList.contains("active")) {
       if (answerJustSubmitted) {
@@ -6761,6 +6852,7 @@ function setupQuizActiveEvents() {
 
   // Tự động focus vào ô nhập liệu khi gõ phím bất kỳ trong trang kiểm tra
   window.addEventListener("keydown", (e) => {
+    if (sheetsStealth?.isActive()) return;
     const quizActiveView = document.getElementById("quiz-active-view");
     if (!quizActiveView || !quizActiveView.classList.contains("active")) {
       return;
@@ -8168,6 +8260,7 @@ function saveKanaSettings(settings) {
 
 // Hàm phát âm thanh phản hồi bằng Web Audio API
 function playFeedbackSound(isCorrect) {
+  if (sheetsStealth?.isActive()) return;
   const isQuizActive = document.getElementById("quiz-active-view")?.classList.contains("active");
   if (isQuizActive) {
     if (quizActiveSettings.muteSounds) return;
