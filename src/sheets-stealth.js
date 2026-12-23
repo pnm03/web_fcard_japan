@@ -15,18 +15,116 @@ export const SHEETS_FAVICON_DATA_URI =
     "</svg>"
   );
 
+export const FAKE_DATA_STEP = 25;
+export const MAX_FAKE_ROWS = 200;
+const FAKE_ROWS_STORAGE_KEY = "nihongo_sheets_fake_row_count";
+
 export const BOSS_REPORT_ROWS = [
-  { a: "PRJ-201", b: "Rà soát tiến độ triển khai hệ thống ERP giai đoạn 2", c: "145,000,000 ₫", d: "Đang chạy", cls: "gs-status-ok", e: "Đúng hạn", f: "23/12" },
-  { a: "PRJ-202", b: "Đối chiếu chứng từ thanh toán nhà cung cấp T12", c: "82,450,000 ₫", d: "Hoàn thành", cls: "gs-status-ok", e: "Đã duyệt", f: "22/12" },
-  { a: "PRJ-203", b: "Cập nhật báo cáo tồn kho chi nhánh miền Bắc", c: "218,300,000 ₫", d: "Chờ soát", cls: "gs-status-retry", e: "Kiểm tra số", f: "23/12" },
-  { a: "PRJ-204", b: "Tổng hợp KPI nhóm Vận hành quý 4/2026", c: "96.4%", d: "Đạt KPI", cls: "gs-status-ok", e: "+2.1% QoQ", f: "23/12" },
-  { a: "PRJ-205", b: "Lập dự trù ngân sách bảo trì hạ tầng Q1/2027", c: "310,000,000 ₫", d: "Đang lập", cls: "gs-status-active", e: "Chờ CFO", f: "23/12" },
-  { a: "PRJ-206", b: "Kiểm thử quy trình phê duyệt đơn mua sắm nội bộ", c: "18 / 20 mục", d: "Đang chạy", cls: "gs-status-ok", e: "90%", f: "21/12" },
-  { a: "PRJ-207", b: "Rà soát hợp đồng gia hạn bản quyền phần mềm", c: "64,800,000 ₫", d: "Cần ký", cls: "gs-status-retry", e: "Hạn 28/12", f: "20/12" },
-  { a: "PRJ-208", b: "Chuẩn hóa mẫu biên bản họp định kỳ phòng ban", c: "100%", d: "Hoàn thành", cls: "gs-status-ok", e: "Đã gửi", f: "19/12" },
-  { a: "PRJ-209", b: "Đào tạo nhân sự mới sử dụng quy trình nội bộ", c: "12 nhân sự", d: "Hoàn thành", cls: "gs-status-ok", e: "Đợt 2", f: "18/12" },
-  { a: "PRJ-210", b: "Tổng kết chi phí vận hành văn phòng tháng 12", c: "463,950,000 ₫", d: "Đang chốt", cls: "gs-status-pending", e: "Dự kiến", f: "23/12" }
+  { a: "PRJ-201", b: "Rà soát tiến độ triển khai hệ thống ERP giai đoạn 2", c: "145,000,000 ₫", amount: 145000000, d: "Đang chạy", cls: "gs-status-ok", e: "Đúng hạn", f: "23/12" },
+  { a: "PRJ-202", b: "Đối chiếu chứng từ thanh toán nhà cung cấp T12", c: "82,450,000 ₫", amount: 82450000, d: "Hoàn thành", cls: "gs-status-ok", e: "Đã duyệt", f: "22/12" },
+  { a: "PRJ-203", b: "Cập nhật báo cáo tồn kho chi nhánh miền Bắc", c: "218,300,000 ₫", amount: 218300000, d: "Chờ soát", cls: "gs-status-retry", e: "Kiểm tra số", f: "23/12" },
+  { a: "PRJ-204", b: "Tổng hợp KPI nhóm Vận hành quý 4/2026", c: "96.4%", amount: 0, d: "Đạt KPI", cls: "gs-status-ok", e: "+2.1% QoQ", f: "23/12" },
+  { a: "PRJ-205", b: "Lập dự trù ngân sách bảo trì hạ tầng Q1/2027", c: "310,000,000 ₫", amount: 310000000, d: "Đang lập", cls: "gs-status-active", e: "Chờ CFO", f: "23/12" },
+  { a: "PRJ-206", b: "Kiểm thử quy trình phê duyệt đơn mua sắm nội bộ", c: "18 / 20 mục", amount: 0, d: "Đang chạy", cls: "gs-status-ok", e: "90%", f: "21/12" },
+  { a: "PRJ-207", b: "Rà soát hợp đồng gia hạn bản quyền phần mềm", c: "64,800,000 ₫", amount: 64800000, d: "Cần ký", cls: "gs-status-retry", e: "Hạn 28/12", f: "20/12" },
+  { a: "PRJ-208", b: "Chuẩn hóa mẫu biên bản họp định kỳ phòng ban", c: "100%", amount: 0, d: "Hoàn thành", cls: "gs-status-ok", e: "Đã gửi", f: "19/12" },
+  { a: "PRJ-209", b: "Đào tạo nhân sự mới sử dụng quy trình nội bộ", c: "12 nhân sự", amount: 0, d: "Hoàn thành", cls: "gs-status-ok", e: "Đợt 2", f: "18/12" },
+  { a: "PRJ-210", b: "Tổng kết chi phí vận hành văn phòng tháng 12", c: "463,950,000 ₫", amount: 463950000, d: "Đang chốt", cls: "gs-status-pending", e: "Dự kiến", f: "23/12" }
 ];
+
+const FAKE_PREFIXES = ["PRJ", "FIN", "OPS", "ERP", "KPI", "PUR", "LOG", "ADM", "QMS", "CRM"];
+const FAKE_ACTIONS = [
+  "Rà soát tiến độ",
+  "Đối chiếu chứng từ",
+  "Tổng hợp báo cáo",
+  "Kiểm thử quy trình",
+  "Cập nhật định mức",
+  "Phê duyệt đề xuất",
+  "Kiểm kê tồn kho",
+  "Chuẩn hóa dữ liệu",
+  "Đánh giá nhà cung cấp",
+  "Lập kế hoạch chi phí",
+  "Nghiệm thu hạng mục",
+  "Hoàn thiện hồ sơ",
+  "Theo dõi công nợ",
+  "Tối ưu vận hành"
+];
+const FAKE_DOMAINS = [
+  "hệ thống ERP giai đoạn 2",
+  "thanh toán đối tác tháng 12",
+  "chi nhánh miền Bắc",
+  "nhóm Vận hành quý 4",
+  "hạ tầng CNTT Q1/2027",
+  "mua sắm nội bộ định kỳ",
+  "bản quyền phần mềm doanh nghiệp",
+  "quy trình ISO nội bộ",
+  "kho vận & giao nhận",
+  "ngân sách vận hành Q4",
+  "hợp đồng dịch vụ bảo trì",
+  "đào tạo nhân sự mới",
+  "chi phí hành chính văn phòng",
+  "hệ thống báo cáo quản trị"
+];
+const FAKE_STATUSES = [
+  { d: "Hoàn thành", cls: "gs-status-ok", e: "Đã duyệt" },
+  { d: "Đang chạy", cls: "gs-status-ok", e: "Đúng hạn" },
+  { d: "Đạt KPI", cls: "gs-status-ok", e: "+2.4% QoQ" },
+  { d: "Đang lập", cls: "gs-status-active", e: "Chờ soát" },
+  { d: "Chờ duyệt", cls: "gs-status-retry", e: "Hạn 29/12" },
+  { d: "Cần đối chiếu", cls: "gs-status-retry", e: "Kiểm tra số" },
+  { d: "Đang chốt", cls: "gs-status-pending", e: "Dự kiến" }
+];
+
+function formatVnd(amount) {
+  return `${Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} ₫`;
+}
+
+export function generateFakeBusinessRows(count = 10, offset = 0) {
+  const safeCount = Math.max(0, Math.min(MAX_FAKE_ROWS + BOSS_REPORT_ROWS.length, Math.trunc(Number(count) || 0)));
+  const rows = [];
+  for (let i = 0; i < safeCount; i++) {
+    const seq = offset + i;
+    if (seq < BOSS_REPORT_ROWS.length) {
+      rows.push({ ...BOSS_REPORT_ROWS[seq] });
+      continue;
+    }
+    const extraIdx = seq - BOSS_REPORT_ROWS.length;
+    const prefix = FAKE_PREFIXES[extraIdx % FAKE_PREFIXES.length];
+    const codeNum = 211 + extraIdx;
+    const action = FAKE_ACTIONS[(extraIdx * 5 + 1) % FAKE_ACTIONS.length];
+    const domain = FAKE_DOMAINS[(extraIdx * 3 + Math.floor(extraIdx / FAKE_ACTIONS.length)) % FAKE_DOMAINS.length];
+    const statusObj = FAKE_STATUSES[(extraIdx * 3 + 2) % FAKE_STATUSES.length];
+    const day = 4 + ((extraIdx * 7) % 20);
+    const dateStr = `${String(day).padStart(2, "0")}/12`;
+
+    const kind = extraIdx % 5;
+    let c = "";
+    let amount = 0;
+    if (kind === 0 || kind === 1 || kind === 3) {
+      amount = (18 + ((extraIdx * 29 + 11) % 240)) * 500000;
+      c = formatVnd(amount);
+    } else if (kind === 2) {
+      const pct = (84 + ((extraIdx * 13) % 160) / 10).toFixed(1);
+      c = `${pct}%`;
+    } else {
+      const total = 10 + (extraIdx % 16);
+      const done = Math.max(4, total - (extraIdx % 4));
+      c = `${done} / ${total} mục`;
+    }
+
+    rows.push({
+      a: `${prefix}-${codeNum}`,
+      b: `${action} ${domain}`,
+      c,
+      amount,
+      d: statusObj.d,
+      cls: statusObj.cls,
+      e: statusObj.e,
+      f: dateStr
+    });
+  }
+  return rows;
+}
 
 function escapeSheetsHtml(str) {
   return String(str ?? "")
@@ -68,6 +166,7 @@ export class SheetsStealthController {
     this.active = false;
     this.bossMode = false;
     this.singleRowMode = false;
+    this.extraFakeRowCount = this.loadSavedFakeRowCount();
     this.session = null;
     this.completedReport = null;
     this.lastEscAt = 0;
@@ -90,6 +189,45 @@ export class SheetsStealthController {
     return this.bossMode;
   }
 
+  getExtraFakeRowCount() {
+    return this.extraFakeRowCount;
+  }
+
+  loadSavedFakeRowCount() {
+    try {
+      const storage = this.window?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      const raw = storage?.getItem(FAKE_ROWS_STORAGE_KEY);
+      const parsed = parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return Math.min(MAX_FAKE_ROWS, parsed);
+      }
+    } catch {}
+    return 0;
+  }
+
+  saveFakeRowCount() {
+    try {
+      const storage = this.window?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      storage?.setItem(FAKE_ROWS_STORAGE_KEY, String(this.extraFakeRowCount));
+    } catch {}
+  }
+
+  addFakeDataRows(step = FAKE_DATA_STEP) {
+    if (!this.active) return this.extraFakeRowCount;
+    this.extraFakeRowCount = Math.min(MAX_FAKE_ROWS, this.extraFakeRowCount + Math.max(1, step));
+    this.saveFakeRowCount();
+    this.render();
+    return this.extraFakeRowCount;
+  }
+
+  resetFakeDataRows() {
+    if (!this.active) return 0;
+    this.extraFakeRowCount = 0;
+    this.saveFakeRowCount();
+    this.render();
+    return 0;
+  }
+
   ensureShellEvents() {
     if (this.boundEvents || !this.document) return;
     this.boundEvents = true;
@@ -104,6 +242,13 @@ export class SheetsStealthController {
     bindClick("sheets-fake-share-btn", () => this.toggleBossMode());
     bindClick("sheets-tb-boss-btn", () => this.toggleBossMode());
     bindClick("sheets-tb-density-btn", () => this.toggleSingleRowMode());
+    bindClick("sheets-tb-fake-data-btn", (event) => {
+      if (event?.shiftKey) {
+        this.resetFakeDataRows();
+      } else {
+        this.addFakeDataRows(FAKE_DATA_STEP);
+      }
+    });
     bindClick("sheets-tb-ime-btn", () => this.cycleActiveImeMode());
     bindClick("sheets-tb-reveal-btn", () => this.revealCurrentAnswer());
     bindClick("sheets-tb-restart-btn", () => {
@@ -301,6 +446,18 @@ export class SheetsStealthController {
       densityBtn.classList.toggle("is-active", this.singleRowMode);
     }
 
+    const fakeDataBtn = this.document.getElementById("sheets-tb-fake-data-btn");
+    if (fakeDataBtn) {
+      const isAtMax = this.extraFakeRowCount >= MAX_FAKE_ROWS;
+      fakeDataBtn.textContent = this.extraFakeRowCount > 0
+        ? `+ Fake data (${this.extraFakeRowCount})`
+        : "+ Fake data";
+      fakeDataBtn.classList.toggle("is-active", this.extraFakeRowCount > 0);
+      fakeDataBtn.title = isAtMax
+        ? `Đã đạt tối đa ${MAX_FAKE_ROWS} dòng giả (Giữ Shift + nhấp để xóa về 0)`
+        : `Thêm +${FAKE_DATA_STEP} dòng dữ liệu công việc giả (Hiện có +${this.extraFakeRowCount} dòng · Giữ Shift + nhấp để đặt lại)`;
+    }
+
     const bossBtn = this.document.getElementById("sheets-tb-boss-btn");
     if (bossBtn) {
       bossBtn.textContent = this.bossMode ? "↩ Quay lại ôn" : "Ẩn nhanh (Esc×2)";
@@ -335,7 +492,9 @@ export class SheetsStealthController {
     if (!summaryEl) return;
 
     if (this.bossMode) {
-      summaryEl.textContent = "Tổng: 1,284,500,000 ₫ · Đếm: 10";
+      const bossRows = generateFakeBusinessRows(BOSS_REPORT_ROWS.length + this.extraFakeRowCount);
+      const totalVnd = bossRows.reduce((sum, r) => sum + (r.amount || 0), 0);
+      summaryEl.textContent = `Tổng: ${formatVnd(totalVnd)} · Đếm: ${bossRows.length}`;
       return;
     }
 
@@ -347,8 +506,12 @@ export class SheetsStealthController {
   }
 
   renderBossGrid(tbody, nameBox) {
-    if (nameBox) nameBox.textContent = "C12";
-    this.setFx("=SUM(C2:C11)", "", { persist: false });
+    const bossRows = generateFakeBusinessRows(BOSS_REPORT_ROWS.length + this.extraFakeRowCount);
+    const totalRowNum = bossRows.length + 2;
+    const totalVnd = bossRows.reduce((sum, item) => sum + (item.amount || 0), 0);
+
+    if (nameBox) nameBox.textContent = `C${totalRowNum}`;
+    this.setFx(`=SUM(C2:C${bossRows.length + 1})`, "", { persist: false });
 
     this.document.getElementById("sheets-tab-study")?.classList.remove("active");
     this.document.getElementById("sheets-tab-boss")?.classList.add("active");
@@ -366,7 +529,7 @@ export class SheetsStealthController {
     `;
     tbody.appendChild(hdr);
 
-    BOSS_REPORT_ROWS.forEach((item, idx) => {
+    bossRows.forEach((item, idx) => {
       const tr = this.document.createElement("tr");
       tr.innerHTML = `
         <td class="gs-row-num">${idx + 2}</td>
@@ -382,17 +545,18 @@ export class SheetsStealthController {
 
     const totalRow = this.document.createElement("tr");
     totalRow.innerHTML = `
-      <td class="gs-row-num active-row-hdr">12</td>
+      <td class="gs-row-num active-row-hdr">${totalRowNum}</td>
       <td style="font-weight:700;">TỔNG</td>
-      <td style="font-weight:700;">Tổng ngân sách dự kiến Q4</td>
-      <td class="gs-num-cell gs-boss-focus-cell">1,284,500,000 ₫</td>
+      <td style="font-weight:700;">Tổng ngân sách dự kiến Q4 (${bossRows.length} hạng mục)</td>
+      <td class="gs-num-cell gs-boss-focus-cell">${escapeSheetsHtml(formatVnd(totalVnd))}</td>
       <td><span class="gs-status-tag gs-status-ok">Ổn định</span></td>
       <td class="gs-muted-cell">Đã rà soát</td>
       <td class="gs-center-cell gs-muted-cell">23/12</td>
     `;
     tbody.appendChild(totalRow);
 
-    for (let r = 13; r <= 20; r++) {
+    const endBlank = Math.max(totalRowNum + 6, 20);
+    for (let r = totalRowNum + 1; r <= endBlank; r++) {
       const empty = this.document.createElement("tr");
       empty.innerHTML = `<td class="gs-row-num">${r}</td><td></td><td></td><td></td><td></td><td></td><td></td>`;
       tbody.appendChild(empty);
@@ -444,13 +608,17 @@ export class SheetsStealthController {
     `;
     tbody.appendChild(hdr);
 
+    const singleRowFakePool = this.singleRowMode
+      ? generateFakeBusinessRows(Math.max(questions.length, BOSS_REPORT_ROWS.length))
+      : [];
+
     questions.forEach((question, idx) => {
       const sheetRowNum = idx + 2;
       const isActiveRow = idx === currentIdx && !this.completedReport;
       const tr = this.document.createElement("tr");
 
       if (this.singleRowMode && !isActiveRow && !this.completedReport) {
-        const fake = BOSS_REPORT_ROWS[idx % BOSS_REPORT_ROWS.length];
+        const fake = singleRowFakePool[idx % singleRowFakePool.length];
         tr.innerHTML = `
           <td class="gs-row-num">${sheetRowNum}</td>
           <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
@@ -520,9 +688,29 @@ export class SheetsStealthController {
       tbody.appendChild(sumRow);
     }
 
-    const totalVisualRows = Math.max(18, questions.length + (this.completedReport ? 6 : 5));
-    const startBlank = questions.length + (this.completedReport ? 3 : 2);
-    for (let r = startBlank; r <= totalVisualRows; r++) {
+    let nextRowNum = questions.length + (this.completedReport ? 3 : 2);
+
+    if (this.extraFakeRowCount > 0) {
+      const fillerOffset = this.singleRowMode ? questions.length : 0;
+      const fillerRows = generateFakeBusinessRows(this.extraFakeRowCount, fillerOffset);
+      fillerRows.forEach(fake => {
+        const tr = this.document.createElement("tr");
+        tr.className = "gs-fake-filler-row";
+        tr.innerHTML = `
+          <td class="gs-row-num">${nextRowNum++}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
+          <td>${escapeSheetsHtml(fake.b)}</td>
+          <td class="gs-num-cell">${escapeSheetsHtml(fake.c)}</td>
+          <td><span class="gs-status-tag ${fake.cls}">${escapeSheetsHtml(fake.d)}</span></td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.e)}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.f)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    const totalVisualRows = Math.max(18, nextRowNum + 4);
+    for (let r = nextRowNum; r <= totalVisualRows; r++) {
       const empty = this.document.createElement("tr");
       empty.innerHTML = `<td class="gs-row-num">${r}</td><td></td><td></td><td></td><td></td><td></td><td></td>`;
       tbody.appendChild(empty);

@@ -5,9 +5,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BOSS_REPORT_ROWS,
+  FAKE_DATA_STEP,
   SHEETS_FAVICON_DATA_URI,
   SHEETS_STEALTH_TITLE,
-  SheetsStealthController
+  SheetsStealthController,
+  generateFakeBusinessRows
 } from "../src/sheets-stealth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +79,7 @@ function createMockDocument() {
     "sheets-fake-share-btn",
     "sheets-tb-boss-btn",
     "sheets-tb-density-btn",
+    "sheets-tb-fake-data-btn",
     "sheets-tb-ime-btn",
     "sheets-tb-reveal-btn",
     "sheets-tb-restart-btn",
@@ -124,6 +127,7 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(html.includes('id="quiz-switch-sheets-btn"'), "Phải có nút chuyển sang Google Sheets ngay trong phiên kiểm tra");
   assert.ok(html.includes('id="sheets-stealth-shell"'), "Phải có container #sheets-stealth-shell");
   assert.ok(html.includes('id="sheets-tab-boss"'), "Phải có sheet tab Tổng hợp KPI cho Boss Key");
+  assert.ok(html.includes('id="sheets-tb-fake-data-btn"'), "Phải có nút + Fake data trên thanh công cụ Google Sheets");
 
   assert.ok(css.includes("body.sheets-stealth-active"), "CSS phải có trạng thái body.sheets-stealth-active");
   assert.ok(css.includes(".sheets-stealth-shell"), "CSS phải định nghĩa .sheets-stealth-shell");
@@ -227,4 +231,54 @@ test("SheetsStealthController: đổi & khôi phục title/favicon, bật Boss K
   assert.equal(doc.iconLink.getAttribute("href"), "/favicon.ico");
   assert.equal(doc.body.classList.contains("sheets-stealth-active"), false);
   assert.equal(doc.byId.get("sheets-stealth-shell").hidden, true);
+});
+
+test("Nút + Fake data sinh nhiều dòng dữ liệu giả đa dạng cho cả bảng ôn tập và Boss Mode", () => {
+  const generated = generateFakeBusinessRows(60);
+  assert.equal(generated.length, 60);
+  assert.equal(new Set(generated.map(r => r.a)).size, 60, "Mỗi dòng dữ liệu giả phải có mã mục duy nhất");
+
+  const doc = createMockDocument();
+  const mockSession = {
+    questions: [
+      {
+        vocab: { id: "v1", japanese: "おきます", romaji: "okimasu", meaning: "Dậy", projectName: "Bài 4" },
+        mode: "meaning_to_japanese",
+        answerState: "unanswered",
+        userAnswers: [],
+        timeSpent: 0,
+        practiceRepeatActive: false
+      }
+    ],
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[0]; }
+  };
+
+  const controller = new SheetsStealthController({ document: doc });
+  controller.activate(mockSession);
+
+  const fakeBtn = doc.byId.get("sheets-tb-fake-data-btn");
+  fakeBtn.dispatch("click");
+  assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP);
+  assert.equal(fakeBtn.textContent, `+ Fake data (${FAKE_DATA_STEP})`);
+  const fillerCount1 = doc.byId.get("sheets-tbody").children.filter(tr => tr.className === "gs-fake-filler-row").length;
+  assert.equal(fillerCount1, FAKE_DATA_STEP, "Bảng ôn tập phải chèn đúng 25 dòng dữ liệu giả");
+
+  fakeBtn.dispatch("click");
+  assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP * 2);
+  assert.equal(fakeBtn.textContent, `+ Fake data (${FAKE_DATA_STEP * 2})`);
+
+  // Chuyển sang Boss Mode -> số dòng báo cáo KPI tăng tương ứng và công thức SUM tự cập nhật
+  controller.setBossMode(true);
+  const expectedBossCount = BOSS_REPORT_ROWS.length + FAKE_DATA_STEP * 2;
+  assert.equal(doc.byId.get("sheets-formula-display").textContent, `=SUM(C2:C${expectedBossCount + 1})`);
+  assert.ok(doc.byId.get("sheets-bottom-summary").textContent.includes(`Đếm: ${expectedBossCount}`));
+
+  // Shift+Click đặt lại về 0
+  fakeBtn.dispatch("click", { shiftKey: true });
+  assert.equal(controller.getExtraFakeRowCount(), 0);
+  assert.equal(fakeBtn.textContent, "+ Fake data");
+
+  controller.deactivate();
 });
