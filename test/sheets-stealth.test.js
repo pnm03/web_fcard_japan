@@ -5,11 +5,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BOSS_REPORT_ROWS,
+  DEFAULT_STEALTH_STYLE,
   FAKE_DATA_STEP,
+  LEAD_FAKE_ROW_COUNT,
   SHEETS_FAVICON_DATA_URI,
   SHEETS_STEALTH_TITLE,
+  STEALTH_STYLE_PRESETS,
   SheetsStealthController,
-  generateFakeBusinessRows
+  disguiseProjectTag,
+  generateFakeBusinessRows,
+  isDarkHexColor,
+  normalizeStealthStyle
 } from "../src/sheets-stealth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,16 +24,34 @@ function createMockElement(tagName = "div", id = "") {
   const attrs = new Map();
   const listeners = new Map();
   const classes = new Set();
+  let innerHtmlVal = "";
   const el = {
     tagName: tagName.toUpperCase(),
     id,
     hidden: false,
     value: "",
     textContent: "",
-    innerHTML: "",
+    get innerHTML() {
+      return innerHtmlVal;
+    },
+    set innerHTML(val) {
+      innerHtmlVal = String(val ?? "");
+      if (innerHtmlVal === "") {
+        el.children.length = 0;
+      }
+    },
     placeholder: "",
     disabled: false,
-    style: {},
+    style: {
+      vars: {},
+      setProperty(k, v) {
+        this.vars[k] = String(v);
+      },
+      getPropertyValue(k) {
+        return this.vars[k] || "";
+      }
+    },
+    checked: false,
     children: [],
     classList: {
       add: (...names) => names.forEach(n => classes.add(n)),
@@ -80,15 +104,37 @@ function createMockDocument() {
     "sheets-tb-boss-btn",
     "sheets-tb-density-btn",
     "sheets-tb-fake-data-btn",
+    "sheets-tb-style-btn",
+    "sheets-tb-color-btn",
+    "sheets-tb-size-btn",
     "sheets-tb-ime-btn",
     "sheets-tb-reveal-btn",
     "sheets-tb-restart-btn",
     "sheets-tb-report-btn",
     "sheets-tb-exit-btn",
+    "sheets-style-popover",
+    "sheets-style-reset-btn",
+    "sheets-style-close-btn",
+    "sheets-opt-study-opacity",
+    "sheets-val-study-opacity",
+    "sheets-opt-table-opacity",
+    "sheets-val-table-opacity",
+    "sheets-opt-study-blur",
+    "sheets-val-study-blur",
+    "sheets-opt-font-size",
+    "sheets-val-font-size",
+    "sheets-opt-text-color",
+    "sheets-opt-bg-color",
+    "sheets-opt-outline-color",
+    "sheets-opt-mask-labels",
+    "sheets-opt-lead-fake",
+    "sheets-opt-dim-inactive",
+    "sheets-opt-muted-badges",
     "sheets-active-cell-input"
   ];
-  ids.forEach(id => byId.set(id, createMockElement(id.includes("input") ? "input" : "div", id)));
+  ids.forEach(id => byId.set(id, createMockElement(id.includes("input") || id.startsWith("sheets-opt-") ? "input" : "div", id)));
   byId.get("sheets-stealth-shell").hidden = true;
+  byId.get("sheets-style-popover").hidden = true;
 
   const iconLink = createMockElement("link");
   iconLink.setAttribute("rel", "icon");
@@ -128,9 +174,16 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(html.includes('id="sheets-stealth-shell"'), "Phải có container #sheets-stealth-shell");
   assert.ok(html.includes('id="sheets-tab-boss"'), "Phải có sheet tab Tổng hợp KPI cho Boss Key");
   assert.ok(html.includes('id="sheets-tb-fake-data-btn"'), "Phải có nút + Fake data trên thanh công cụ Google Sheets");
+  assert.ok(html.includes('id="sheets-tb-style-btn"'), "Phải có nút Màu & Mờ trên thanh công cụ Google Sheets");
+  assert.ok(html.includes('id="sheets-style-popover"'), "Phải có bảng tùy chỉnh #sheets-style-popover");
+  assert.ok(html.includes('id="sheets-opt-study-opacity"'), "Phải có thanh trượt chỉnh độ mờ dòng học");
+  assert.ok(html.includes('id="sheets-opt-mask-labels"'), "Phải có tùy chọn ẩn từ khóa nhạy cảm");
 
   assert.ok(css.includes("body.sheets-stealth-active"), "CSS phải có trạng thái body.sheets-stealth-active");
   assert.ok(css.includes(".sheets-stealth-shell"), "CSS phải định nghĩa .sheets-stealth-shell");
+  assert.ok(css.includes(".gs-style-popover"), "CSS phải định nghĩa .gs-style-popover");
+  assert.ok(css.includes(".gs-dark-grid"), "CSS phải hỗ trợ chế độ nền tối dịu .gs-dark-grid");
+  assert.ok(css.includes(".gs-muted-badges"), "CSS phải hỗ trợ hạ màu nhãn .gs-muted-badges");
 
   assert.ok(ui.includes("SheetsStealthController"), "ui.js phải import và khởi tạo SheetsStealthController");
   assert.ok(ui.includes("quiz-setup-sheets-stealth"), "ui.js phải đọc và lưu tùy chọn quiz-setup-sheets-stealth");
@@ -279,6 +332,90 @@ test("Nút + Fake data sinh nhiều dòng dữ liệu giả đa dạng cho cả 
   fakeBtn.dispatch("click", { shiftKey: true });
   assert.equal(controller.getExtraFakeRowCount(), 0);
   assert.equal(fakeBtn.textContent, "+ Fake data");
+
+  controller.deactivate();
+});
+
+test("Tùy chỉnh màu sắc, độ mờ, blur, cỡ chữ và chống lộ hoạt động đồng bộ và an toàn", () => {
+  assert.equal(isDarkHexColor("#1e1f22"), true);
+  assert.equal(isDarkHexColor("#ffffff"), false);
+  assert.equal(disguiseProjectTag("Từ vựng bài 4", 0), "KH-04");
+  assert.equal(normalizeStealthStyle({ studyOpacity: 2, studyBlur: 9, gridBgColor: "invalid" }).studyOpacity, 10);
+  assert.equal(normalizeStealthStyle({ studyBlur: 9 }).studyBlur, 4);
+  assert.equal(normalizeStealthStyle({ gridBgColor: "invalid" }).gridBgColor, DEFAULT_STEALTH_STYLE.gridBgColor);
+
+  const doc = createMockDocument();
+  const mockSession = {
+    questions: [
+      {
+        vocab: { id: "v1", japanese: "としょかん", romaji: "toshokan", meaning: "Thư viện", projectName: "Từ vựng bài 4" },
+        mode: "meaning_to_japanese",
+        answerState: "unanswered",
+        userAnswers: [],
+        timeSpent: 0,
+        practiceRepeatActive: false
+      }
+    ],
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[0]; }
+  };
+
+  const controller = new SheetsStealthController({ document: doc });
+  controller.activate(mockSession);
+
+  // Mở popover qua nút Màu & Mờ
+  doc.byId.get("sheets-tb-style-btn").dispatch("click");
+  assert.equal(doc.byId.get("sheets-style-popover").hidden, false);
+
+  // Áp dụng preset Siêu kín -> giảm opacity, bật blur, ẩn nhãn lộ, chèn dòng giả lên đầu và tự thêm dòng fake nền
+  controller.applyStealthPreset("ultra");
+  const shell = doc.byId.get("sheets-stealth-shell");
+  assert.equal(shell.style.getPropertyValue("--gs-study-opacity"), "0.32");
+  assert.equal(shell.style.getPropertyValue("--gs-table-opacity"), "0.85");
+  assert.equal(shell.style.getPropertyValue("--gs-study-blur"), "0.5px");
+  assert.equal(shell.classList.contains("gs-dim-inactive"), true);
+  assert.equal(shell.classList.contains("gs-muted-badges"), true);
+  assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP, "Preset kín tự bổ sung dòng giả nếu đang ở 0");
+
+  // Kiểm tra dòng giả ở đầu bảng và ẩn từ khóa nhạy cảm (JP, Từ vựng, Fake data)
+  const tbodyRows = doc.byId.get("sheets-tbody").children;
+  const leadCount = tbodyRows.filter(tr => tr.className === "gs-fake-lead-row").length;
+  assert.equal(leadCount, LEAD_FAKE_ROW_COUNT, "Phải chèn đúng 6 dòng ERP giả lên đầu bảng");
+  assert.equal(doc.byId.get("sheets-name-box-cell").textContent, `C${LEAD_FAKE_ROW_COUNT + 2}`);
+
+  const fullTableHtml = tbodyRows.map(tr => tr.innerHTML).join("\n");
+  assert.equal(fullTableHtml.includes("Giá trị nhập (JP)"), false, "Không được lộ nhãn (JP) khi bật ẩn chữ lộ");
+  assert.equal(fullTableHtml.includes("Từ vựng bài 4"), false, "Không được lộ tên 'Từ vựng bài 4' khi bật ẩn chữ lộ");
+  assert.ok(fullTableHtml.includes("KH-04"), "Tên nhóm phải được ngụy trang thành mã KH-04");
+  assert.equal(doc.byId.get("sheets-tb-fake-data-btn").textContent, `+ Dòng (${FAKE_DATA_STEP})`);
+  assert.equal(doc.byId.get("sheets-tb-style-btn").textContent, "Định dạng ▾");
+
+  // Áp dụng preset Tối dịu -> bật .gs-dark-grid
+  controller.applyStealthPreset("dark");
+  assert.equal(shell.classList.contains("gs-dark-grid"), true);
+  assert.equal(shell.style.getPropertyValue("--gs-grid-bg"), STEALTH_STYLE_PRESETS.dark.gridBgColor);
+
+  // Chỉnh trực tiếp thanh trượt độ mờ dòng học và màu chữ
+  const opSlider = doc.byId.get("sheets-opt-study-opacity");
+  opSlider.value = "25";
+  opSlider.dispatch("input", { target: opSlider });
+  assert.equal(shell.style.getPropertyValue("--gs-study-opacity"), "0.25");
+  assert.equal(doc.byId.get("sheets-val-study-opacity").textContent, "25%");
+
+  const colorInput = doc.byId.get("sheets-opt-text-color");
+  colorInput.value = "#bdc1c6";
+  colorInput.dispatch("input", { target: colorInput });
+  assert.equal(shell.style.getPropertyValue("--gs-study-text-color"), "#bdc1c6");
+
+  // Nhấn Esc đóng popover mà không làm treo
+  doc.dispatch("keydown", { key: "Escape" });
+  assert.equal(doc.byId.get("sheets-style-popover").hidden, true);
+
+  // Đặt lại mặc định
+  controller.applyStealthPreset("default");
+  assert.equal(shell.classList.contains("gs-dark-grid"), false);
+  assert.equal(shell.style.getPropertyValue("--gs-study-opacity"), "1.00");
 
   controller.deactivate();
 });

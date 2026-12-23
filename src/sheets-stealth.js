@@ -17,7 +17,121 @@ export const SHEETS_FAVICON_DATA_URI =
 
 export const FAKE_DATA_STEP = 25;
 export const MAX_FAKE_ROWS = 200;
+export const LEAD_FAKE_ROW_COUNT = 6;
 const FAKE_ROWS_STORAGE_KEY = "nihongo_sheets_fake_row_count";
+const STEALTH_STYLE_STORAGE_KEY = "nihongo_sheets_stealth_style_v1";
+
+export const DEFAULT_STEALTH_STYLE = Object.freeze({
+  preset: "default",
+  studyOpacity: 100,
+  tableOpacity: 100,
+  studyBlur: 0,
+  fontSize: 12.5,
+  studyTextColor: "#1f1f1f",
+  gridBgColor: "#ffffff",
+  activeOutlineColor: "#1a73e8",
+  maskLabels: false,
+  leadFakeRows: false,
+  dimInactive: false,
+  mutedBadges: false
+});
+
+export const STEALTH_STYLE_PRESETS = Object.freeze({
+  default: Object.freeze({ ...DEFAULT_STEALTH_STYLE }),
+  subtle: Object.freeze({
+    preset: "subtle",
+    studyOpacity: 55,
+    tableOpacity: 95,
+    studyBlur: 0,
+    fontSize: 11.5,
+    studyTextColor: "#6b7280",
+    gridBgColor: "#f8f9fa",
+    activeOutlineColor: "#9aa0a6",
+    maskLabels: true,
+    leadFakeRows: true,
+    dimInactive: false,
+    mutedBadges: true
+  }),
+  ultra: Object.freeze({
+    preset: "ultra",
+    studyOpacity: 32,
+    tableOpacity: 85,
+    studyBlur: 0.5,
+    fontSize: 10.5,
+    studyTextColor: "#9aa0a6",
+    gridBgColor: "#eff1f3",
+    activeOutlineColor: "#d2d6dc",
+    maskLabels: true,
+    leadFakeRows: true,
+    dimInactive: true,
+    mutedBadges: true
+  }),
+  dark: Object.freeze({
+    preset: "dark",
+    studyOpacity: 60,
+    tableOpacity: 92,
+    studyBlur: 0,
+    fontSize: 12,
+    studyTextColor: "#9aa0a6",
+    gridBgColor: "#1e1f22",
+    activeOutlineColor: "#5f6368",
+    maskLabels: true,
+    leadFakeRows: true,
+    dimInactive: false,
+    mutedBadges: true
+  })
+});
+
+function clampNumber(value, min, max, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, num));
+}
+
+function normalizeHexColor(value, fallback) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(raw)) return raw;
+  return fallback;
+}
+
+export function isDarkHexColor(hex) {
+  const clean = normalizeHexColor(hex, "#ffffff");
+  const r = parseInt(clean.slice(1, 3), 16);
+  const g = parseInt(clean.slice(3, 5), 16);
+  const b = parseInt(clean.slice(5, 7), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.45;
+}
+
+export function normalizeStealthStyle(raw = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const preset = Object.prototype.hasOwnProperty.call(STEALTH_STYLE_PRESETS, src.preset)
+    ? src.preset
+    : "custom";
+  return {
+    preset,
+    studyOpacity: Math.round(clampNumber(src.studyOpacity, 10, 100, DEFAULT_STEALTH_STYLE.studyOpacity)),
+    tableOpacity: Math.round(clampNumber(src.tableOpacity, 15, 100, DEFAULT_STEALTH_STYLE.tableOpacity)),
+    studyBlur: Math.round(clampNumber(src.studyBlur, 0, 4, DEFAULT_STEALTH_STYLE.studyBlur) * 2) / 2,
+    fontSize: Math.round(clampNumber(src.fontSize, 9.5, 15, DEFAULT_STEALTH_STYLE.fontSize) * 2) / 2,
+    studyTextColor: normalizeHexColor(src.studyTextColor, DEFAULT_STEALTH_STYLE.studyTextColor),
+    gridBgColor: normalizeHexColor(src.gridBgColor, DEFAULT_STEALTH_STYLE.gridBgColor),
+    activeOutlineColor: normalizeHexColor(src.activeOutlineColor, DEFAULT_STEALTH_STYLE.activeOutlineColor),
+    maskLabels: Boolean(src.maskLabels),
+    leadFakeRows: Boolean(src.leadFakeRows),
+    dimInactive: Boolean(src.dimInactive),
+    mutedBadges: Boolean(src.mutedBadges)
+  };
+}
+
+export function disguiseProjectTag(projectName = "", fallbackIndex = 0) {
+  const text = String(projectName || "").trim();
+  const numMatch = text.match(/(\d+)/);
+  if (numMatch) {
+    return `KH-${numMatch[1].padStart(2, "0")}`;
+  }
+  const codes = ["OPS-Q4", "ERP-02", "FIN-12", "LOG-04", "QMS-01"];
+  return codes[Math.abs(fallbackIndex) % codes.length];
+}
 
 export const BOSS_REPORT_ROWS = [
   { a: "PRJ-201", b: "Rà soát tiến độ triển khai hệ thống ERP giai đoạn 2", c: "145,000,000 ₫", amount: 145000000, d: "Đang chạy", cls: "gs-status-ok", e: "Đúng hạn", f: "23/12" },
@@ -134,7 +248,10 @@ function escapeSheetsHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function formatCode(index) {
+function formatCode(index, masked = false) {
+  if (masked) {
+    return `PRJ-${101 + index}`;
+  }
   return `TASK-${String(index + 1).padStart(2, "0")}`;
 }
 
@@ -142,7 +259,13 @@ function isMeaningMode(mode) {
   return mode === "jp_to_meaning" || mode === "romaji_to_meaning" || mode === "audio_to_meaning";
 }
 
-function getImeModeLabel(imeMode) {
+function getImeModeLabel(imeMode, masked = false) {
+  if (masked) {
+    if (imeMode === "katakana") return "KT";
+    if (imeMode === "kana") return "KN";
+    if (imeMode === "romaji") return "RM";
+    return "VN";
+  }
   if (imeMode === "katakana") return "Kata (ア)";
   if (imeMode === "kana") return "Kana (あ)";
   if (imeMode === "romaji") return "Romaji";
@@ -166,7 +289,9 @@ export class SheetsStealthController {
     this.active = false;
     this.bossMode = false;
     this.singleRowMode = false;
+    this.stylePopoverOpen = false;
     this.extraFakeRowCount = this.loadSavedFakeRowCount();
+    this.stealthStyle = this.loadSavedStealthStyle();
     this.session = null;
     this.completedReport = null;
     this.lastEscAt = 0;
@@ -179,6 +304,7 @@ export class SheetsStealthController {
     this.boundEvents = false;
 
     this.handleGlobalKeyDown = this.handleGlobalKeyDown.bind(this);
+    this.handleGlobalPointerDown = this.handleGlobalPointerDown.bind(this);
   }
 
   isActive() {
@@ -191,6 +317,253 @@ export class SheetsStealthController {
 
   getExtraFakeRowCount() {
     return this.extraFakeRowCount;
+  }
+
+  getStealthStyle() {
+    return { ...this.stealthStyle };
+  }
+
+  loadSavedStealthStyle() {
+    try {
+      const storage = this.window?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      const raw = storage?.getItem(STEALTH_STYLE_STORAGE_KEY);
+      if (raw) {
+        return normalizeStealthStyle(JSON.parse(raw));
+      }
+    } catch {}
+    return { ...DEFAULT_STEALTH_STYLE };
+  }
+
+  saveStealthStyle() {
+    try {
+      const storage = this.window?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
+      storage?.setItem(STEALTH_STYLE_STORAGE_KEY, JSON.stringify(this.stealthStyle));
+    } catch {}
+  }
+
+  isCustomStyleActive() {
+    const s = this.stealthStyle;
+    const d = DEFAULT_STEALTH_STYLE;
+    return (
+      s.studyOpacity !== d.studyOpacity ||
+      s.tableOpacity !== d.tableOpacity ||
+      s.studyBlur !== d.studyBlur ||
+      s.fontSize !== d.fontSize ||
+      s.studyTextColor !== d.studyTextColor ||
+      s.gridBgColor !== d.gridBgColor ||
+      s.activeOutlineColor !== d.activeOutlineColor ||
+      s.maskLabels !== d.maskLabels ||
+      s.leadFakeRows !== d.leadFakeRows ||
+      s.dimInactive !== d.dimInactive ||
+      s.mutedBadges !== d.mutedBadges
+    );
+  }
+
+  applyStealthStyle() {
+    const shell = this.document?.getElementById("sheets-stealth-shell");
+    const s = this.stealthStyle;
+    if (shell?.style) {
+      const studyOp = (s.studyOpacity / 100).toFixed(2);
+      const tableOp = (s.tableOpacity / 100).toFixed(2);
+      const fxOp = (Math.max(25, Math.min(s.studyOpacity, s.tableOpacity)) / 100).toFixed(2);
+      const vars = {
+        "--gs-study-opacity": studyOp,
+        "--gs-table-opacity": tableOp,
+        "--gs-fx-opacity": fxOp,
+        "--gs-study-blur": `${s.studyBlur}px`,
+        "--gs-font-size": `${s.fontSize}px`,
+        "--gs-study-text-color": s.studyTextColor,
+        "--gs-grid-bg": s.gridBgColor,
+        "--gs-active-outline": s.activeOutlineColor
+      };
+      Object.entries(vars).forEach(([key, val]) => {
+        if (typeof shell.style.setProperty === "function") {
+          shell.style.setProperty(key, val);
+        } else {
+          shell.style[key] = val;
+        }
+      });
+    }
+    if (shell?.classList) {
+      shell.classList.toggle("gs-dim-inactive", Boolean(s.dimInactive));
+      shell.classList.toggle("gs-muted-badges", Boolean(s.mutedBadges));
+      shell.classList.toggle("gs-dark-grid", isDarkHexColor(s.gridBgColor));
+    }
+    this.syncStyleControlsUI();
+  }
+
+  syncStyleControlsUI() {
+    if (!this.document) return;
+    const s = this.stealthStyle;
+
+    const setVal = (id, val) => {
+      const el = this.document.getElementById(id);
+      if (el) el.value = String(val);
+    };
+    const setText = (id, text) => {
+      const el = this.document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    const setChecked = (id, checked) => {
+      const el = this.document.getElementById(id);
+      if (el) el.checked = Boolean(checked);
+    };
+
+    setVal("sheets-opt-study-opacity", s.studyOpacity);
+    setText("sheets-val-study-opacity", `${s.studyOpacity}%`);
+    setVal("sheets-opt-table-opacity", s.tableOpacity);
+    setText("sheets-val-table-opacity", `${s.tableOpacity}%`);
+    setVal("sheets-opt-study-blur", s.studyBlur);
+    setText("sheets-val-study-blur", `${s.studyBlur}px`);
+    setVal("sheets-opt-font-size", s.fontSize);
+    setText("sheets-val-font-size", `${s.fontSize}px`);
+
+    setVal("sheets-opt-text-color", s.studyTextColor);
+    setVal("sheets-opt-bg-color", s.gridBgColor);
+    setVal("sheets-opt-outline-color", s.activeOutlineColor);
+
+    setChecked("sheets-opt-mask-labels", s.maskLabels);
+    setChecked("sheets-opt-lead-fake", s.leadFakeRows);
+    setChecked("sheets-opt-dim-inactive", s.dimInactive);
+    setChecked("sheets-opt-muted-badges", s.mutedBadges);
+
+    const colorBtn = this.document.getElementById("sheets-tb-color-btn");
+    if (colorBtn?.style) {
+      colorBtn.style.borderBottom = `2px solid ${s.studyTextColor}`;
+    }
+
+    const sizeBtn = this.document.getElementById("sheets-tb-size-btn");
+    if (sizeBtn) {
+      sizeBtn.textContent = Number.isInteger(s.fontSize) ? String(s.fontSize) : s.fontSize.toFixed(1);
+    }
+
+    const styleBtn = this.document.getElementById("sheets-tb-style-btn");
+    if (styleBtn) {
+      styleBtn.textContent = s.maskLabels ? "Định dạng ▾" : "Màu & Mờ ▾";
+      styleBtn.classList.toggle("is-active", this.stylePopoverOpen || this.isCustomStyleActive());
+    }
+
+    if (typeof this.document.querySelectorAll === "function") {
+      const presetBtns = Array.from(this.document.querySelectorAll("[data-gs-preset]") || []);
+      presetBtns.forEach(btn => {
+        btn.classList?.toggle("is-active", btn.getAttribute?.("data-gs-preset") === s.preset);
+      });
+
+      const swatches = Array.from(this.document.querySelectorAll("[data-gs-color-target]") || []);
+      swatches.forEach(sw => {
+        const target = sw.getAttribute?.("data-gs-color-target");
+        const color = String(sw.getAttribute?.("data-gs-color") || "").toLowerCase();
+        sw.classList?.toggle("is-selected", Boolean(target && s[target] === color));
+      });
+    }
+  }
+
+  setStylePopoverOpen(open) {
+    this.stylePopoverOpen = Boolean(open);
+    const pop = this.document?.getElementById("sheets-style-popover");
+    if (pop) pop.hidden = !this.stylePopoverOpen;
+    this.syncStyleControlsUI();
+    if (!this.stylePopoverOpen && this.active && !this.bossMode) {
+      this.document?.getElementById("sheets-active-cell-input")?.focus?.();
+    }
+  }
+
+  toggleStylePopover() {
+    if (!this.active) return;
+    this.setStylePopoverOpen(!this.stylePopoverOpen);
+  }
+
+  updateStealthStyle(partial = {}, { keepPreset = false } = {}) {
+    const prev = this.stealthStyle;
+    const next = normalizeStealthStyle({
+      ...prev,
+      ...partial,
+      preset: keepPreset ? (partial.preset ?? prev.preset) : "custom"
+    });
+    const needsRender =
+      prev.maskLabels !== next.maskLabels ||
+      prev.leadFakeRows !== next.leadFakeRows;
+
+    this.stealthStyle = next;
+    this.saveStealthStyle();
+    this.applyStealthStyle();
+
+    if (this.active && needsRender) {
+      if (this.lastFxText.startsWith("=VLOOKUP(")) {
+        this.lastFxText = "";
+      }
+      const activeInput = this.document?.getElementById("sheets-active-cell-input");
+      const draftVal = activeInput?.value || "";
+      this.render();
+      if (draftVal) {
+        const newInput = this.document?.getElementById("sheets-active-cell-input");
+        if (newInput) newInput.value = draftVal;
+      }
+    } else if (this.active) {
+      this.updateToolbarControls(this.session?.getCurrentQuestion?.() || null);
+    }
+    return this.getStealthStyle();
+  }
+
+  applyStealthPreset(presetName) {
+    const preset = STEALTH_STYLE_PRESETS[presetName];
+    if (!preset) return this.getStealthStyle();
+
+    if (preset.leadFakeRows && this.extraFakeRowCount === 0) {
+      this.extraFakeRowCount = FAKE_DATA_STEP;
+      this.saveFakeRowCount();
+    }
+
+    const prev = this.stealthStyle;
+    this.stealthStyle = { ...preset };
+    this.saveStealthStyle();
+    this.applyStealthStyle();
+
+    if (this.active) {
+      const needsRender =
+        prev.maskLabels !== this.stealthStyle.maskLabels ||
+        prev.leadFakeRows !== this.stealthStyle.leadFakeRows ||
+        this.extraFakeRowCount > 0;
+      if (needsRender) {
+        if (this.lastFxText.startsWith("=VLOOKUP(")) {
+          this.lastFxText = "";
+        }
+        const activeInput = this.document?.getElementById("sheets-active-cell-input");
+        const draftVal = activeInput?.value || "";
+        this.render();
+        if (draftVal) {
+          const newInput = this.document?.getElementById("sheets-active-cell-input");
+          if (newInput) newInput.value = draftVal;
+        }
+      } else {
+        this.updateToolbarControls(this.session?.getCurrentQuestion?.() || null);
+      }
+    }
+    return this.getStealthStyle();
+  }
+
+  cycleQuickFontSize() {
+    const sizes = [12.5, 11.5, 10.5, 10, 13.5];
+    const current = this.stealthStyle.fontSize;
+    const idx = sizes.findIndex(v => Math.abs(v - current) < 0.1);
+    const next = sizes[(idx + 1) % sizes.length];
+    this.updateStealthStyle({ fontSize: next });
+  }
+
+  handleGlobalPointerDown(event) {
+    if (!this.active || !this.stylePopoverOpen || !this.document) return;
+    const target = event?.target;
+    if (!target) return;
+    const pop = this.document.getElementById("sheets-style-popover");
+    const styleBtn = this.document.getElementById("sheets-tb-style-btn");
+    const colorBtn = this.document.getElementById("sheets-tb-color-btn");
+    const inside =
+      (typeof pop?.contains === "function" && pop.contains(target)) ||
+      (typeof styleBtn?.contains === "function" && styleBtn.contains(target)) ||
+      (typeof colorBtn?.contains === "function" && colorBtn.contains(target));
+    if (!inside) {
+      this.setStylePopoverOpen(false);
+    }
   }
 
   loadSavedFakeRowCount() {
@@ -249,6 +622,71 @@ export class SheetsStealthController {
         this.addFakeDataRows(FAKE_DATA_STEP);
       }
     });
+    bindClick("sheets-tb-style-btn", () => this.toggleStylePopover());
+    bindClick("sheets-tb-color-btn", () => this.toggleStylePopover());
+    bindClick("sheets-tb-size-btn", () => this.cycleQuickFontSize());
+    bindClick("sheets-style-close-btn", () => this.setStylePopoverOpen(false));
+    bindClick("sheets-style-reset-btn", () => this.applyStealthPreset("default"));
+
+    const bindInput = (id, eventName, handler) => {
+      const el = this.document.getElementById(id);
+      if (el) el.addEventListener(eventName, handler);
+    };
+
+    bindInput("sheets-opt-study-opacity", "input", e => {
+      this.updateStealthStyle({ studyOpacity: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-table-opacity", "input", e => {
+      this.updateStealthStyle({ tableOpacity: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-study-blur", "input", e => {
+      this.updateStealthStyle({ studyBlur: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-font-size", "input", e => {
+      this.updateStealthStyle({ fontSize: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-text-color", "input", e => {
+      this.updateStealthStyle({ studyTextColor: e?.target?.value });
+    });
+    bindInput("sheets-opt-bg-color", "input", e => {
+      this.updateStealthStyle({ gridBgColor: e?.target?.value });
+    });
+    bindInput("sheets-opt-outline-color", "input", e => {
+      this.updateStealthStyle({ activeOutlineColor: e?.target?.value });
+    });
+    bindInput("sheets-opt-mask-labels", "change", e => {
+      this.updateStealthStyle({ maskLabels: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-lead-fake", "change", e => {
+      this.updateStealthStyle({ leadFakeRows: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-dim-inactive", "change", e => {
+      this.updateStealthStyle({ dimInactive: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-muted-badges", "change", e => {
+      this.updateStealthStyle({ mutedBadges: Boolean(e?.target?.checked) });
+    });
+
+    if (typeof this.document.querySelectorAll === "function") {
+      const presetBtns = Array.from(this.document.querySelectorAll("[data-gs-preset]") || []);
+      presetBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          const presetName = btn.getAttribute?.("data-gs-preset");
+          if (presetName) this.applyStealthPreset(presetName);
+        });
+      });
+
+      const swatches = Array.from(this.document.querySelectorAll("[data-gs-color-target]") || []);
+      swatches.forEach(sw => {
+        sw.addEventListener("click", () => {
+          const target = sw.getAttribute?.("data-gs-color-target");
+          const color = sw.getAttribute?.("data-gs-color");
+          if (target && color) {
+            this.updateStealthStyle({ [target]: color });
+          }
+        });
+      });
+    }
     bindClick("sheets-tb-ime-btn", () => this.cycleActiveImeMode());
     bindClick("sheets-tb-reveal-btn", () => this.revealCurrentAnswer());
     bindClick("sheets-tb-restart-btn", () => {
@@ -316,8 +754,11 @@ export class SheetsStealthController {
     this.document.body.classList.add("sheets-stealth-active");
     const shell = this.document.getElementById("sheets-stealth-shell");
     if (shell) shell.hidden = false;
+    this.setStylePopoverOpen(false);
+    this.applyStealthStyle();
 
     this.document.addEventListener("keydown", this.handleGlobalKeyDown);
+    this.document.addEventListener("pointerdown", this.handleGlobalPointerDown);
     this.render();
   }
 
@@ -325,15 +766,19 @@ export class SheetsStealthController {
     if (!this.active && !this.savedTitle) return;
     this.active = false;
     this.bossMode = false;
+    this.stylePopoverOpen = false;
     this.session = null;
     this.completedReport = null;
     this.imeController = null;
 
     if (this.document) {
       this.document.removeEventListener("keydown", this.handleGlobalKeyDown);
+      this.document.removeEventListener("pointerdown", this.handleGlobalPointerDown);
       this.document.body.classList.remove("sheets-stealth-active");
       const shell = this.document.getElementById("sheets-stealth-shell");
       if (shell) shell.hidden = true;
+      const pop = this.document.getElementById("sheets-style-popover");
+      if (pop) pop.hidden = true;
     }
     this.restoreDocumentMeta();
   }
@@ -345,6 +790,9 @@ export class SheetsStealthController {
   setBossMode(enabled) {
     if (!this.active) return;
     this.bossMode = Boolean(enabled);
+    if (this.bossMode && this.stylePopoverOpen) {
+      this.setStylePopoverOpen(false);
+    }
     this.render();
   }
 
@@ -367,6 +815,9 @@ export class SheetsStealthController {
     if (!this.active) return;
     if (event.key === "Escape") {
       const now = Date.now();
+      if (this.stylePopoverOpen) {
+        this.setStylePopoverOpen(false);
+      }
       if (now - this.lastEscAt < 450) {
         event.preventDefault();
         event.stopPropagation();
@@ -397,6 +848,17 @@ export class SheetsStealthController {
 
   getInputPlaceholder(question) {
     if (!question) return "";
+    if (this.stealthStyle.maskLabels) {
+      if (question.practiceRepeatActive) {
+        return `Xác nhận lại: ${this.getCorrectAnswerForDisplay(question)}`;
+      }
+      const reqCount = question.requiredMeaningAnswers?.length || 1;
+      const doneCount = question.completedMeaningAnswerIndexes?.length || 0;
+      if (reqCount > 1) {
+        return `Nhập mục (${doneCount}/${reqCount})...`;
+      }
+      return "Nhập dữ liệu...";
+    }
     if (question.practiceRepeatActive) {
       return `Gõ lại 1 lần để nhớ: ${this.getCorrectAnswerForDisplay(question)}`;
     }
@@ -440,18 +902,22 @@ export class SheetsStealthController {
 
   updateToolbarControls(question) {
     if (!this.document) return;
+    const masked = Boolean(this.stealthStyle.maskLabels);
     const densityBtn = this.document.getElementById("sheets-tb-density-btn");
     if (densityBtn) {
-      densityBtn.textContent = this.singleRowMode ? "Hiển thị: 1 dòng" : "Hiển thị: Bảng";
+      densityBtn.textContent = masked
+        ? (this.singleRowMode ? "1 dòng" : "Dạng bảng")
+        : (this.singleRowMode ? "Hiển thị: 1 dòng" : "Hiển thị: Bảng");
       densityBtn.classList.toggle("is-active", this.singleRowMode);
     }
 
     const fakeDataBtn = this.document.getElementById("sheets-tb-fake-data-btn");
     if (fakeDataBtn) {
       const isAtMax = this.extraFakeRowCount >= MAX_FAKE_ROWS;
+      const prefix = masked ? "+ Dòng" : "+ Fake data";
       fakeDataBtn.textContent = this.extraFakeRowCount > 0
-        ? `+ Fake data (${this.extraFakeRowCount})`
-        : "+ Fake data";
+        ? `${prefix} (${this.extraFakeRowCount})`
+        : prefix;
       fakeDataBtn.classList.toggle("is-active", this.extraFakeRowCount > 0);
       fakeDataBtn.title = isAtMax
         ? `Đã đạt tối đa ${MAX_FAKE_ROWS} dòng giả (Giữ Shift + nhấp để xóa về 0)`
@@ -460,24 +926,30 @@ export class SheetsStealthController {
 
     const bossBtn = this.document.getElementById("sheets-tb-boss-btn");
     if (bossBtn) {
-      bossBtn.textContent = this.bossMode ? "↩ Quay lại ôn" : "Ẩn nhanh (Esc×2)";
+      bossBtn.textContent = masked
+        ? (this.bossMode ? "↩ Bảng chính" : "KPI (Esc×2)")
+        : (this.bossMode ? "↩ Quay lại ôn" : "Ẩn nhanh (Esc×2)");
       bossBtn.classList.toggle("is-active", this.bossMode);
     }
 
     const imeBtn = this.document.getElementById("sheets-tb-ime-btn");
     if (imeBtn) {
-      imeBtn.textContent = `Input: ${getImeModeLabel(this.activeImeMode)}`;
+      imeBtn.textContent = masked
+        ? `Kiểu: ${getImeModeLabel(this.activeImeMode, true)}`
+        : `Input: ${getImeModeLabel(this.activeImeMode, false)}`;
       imeBtn.disabled = this.bossMode || !question || question.mode !== "meaning_to_japanese";
     }
 
     const revealBtn = this.document.getElementById("sheets-tb-reveal-btn");
     if (revealBtn) {
       const canReveal = Boolean(!this.bossMode && question && question.answerState === "unanswered" && !this.completedReport);
+      revealBtn.textContent = masked ? "Gợi ý" : "Xem đáp án";
       revealBtn.style.display = canReveal ? "inline-flex" : "none";
     }
 
     const reportBtn = this.document.getElementById("sheets-tb-report-btn");
     if (reportBtn) {
+      reportBtn.textContent = masked ? "Chi tiết" : "Báo cáo chi tiết";
       reportBtn.style.display = this.completedReport && !this.bossMode ? "inline-flex" : "none";
     }
 
@@ -485,6 +957,13 @@ export class SheetsStealthController {
     if (restartBtn) {
       restartBtn.style.display = this.completedReport && !this.bossMode ? "inline-flex" : "none";
     }
+
+    const exitBtn = this.document.getElementById("sheets-tb-exit-btn");
+    if (exitBtn) {
+      exitBtn.textContent = masked ? "Đóng" : "Thoát bảng";
+    }
+
+    this.syncStyleControlsUI();
   }
 
   updateBottomSummary() {
@@ -502,7 +981,9 @@ export class SheetsStealthController {
     const answered = questions.filter(q => q.answerState !== "unanswered");
     const passed = questions.filter(q => q.answerState === "correct" || q.answerState === "correct_retry");
     const pct = answered.length ? Math.round((passed.length / answered.length) * 100) : 0;
-    summaryEl.textContent = `Đếm: ${answered.length}/${questions.length} · Đạt: ${pct}%`;
+    summaryEl.textContent = this.stealthStyle.maskLabels
+      ? `Tổng mục: ${answered.length}/${questions.length} · ${pct}%`
+      : `Đếm: ${answered.length}/${questions.length} · Đạt: ${pct}%`;
   }
 
   renderBossGrid(tbody, nameBox) {
@@ -574,6 +1055,10 @@ export class SheetsStealthController {
 
     tbody.innerHTML = "";
     this.imeController = null;
+    const shell = this.document.getElementById("sheets-stealth-shell");
+    if (shell?.classList) {
+      shell.classList.toggle("gs-boss-mode", this.bossMode);
+    }
 
     if (this.bossMode) {
       this.renderBossGrid(tbody, nameBox);
@@ -586,14 +1071,22 @@ export class SheetsStealthController {
     const questions = this.session?.questions || [];
     const currentIdx = this.completedReport ? -1 : (this.session?.currentIndex ?? 0);
     const currentQuestion = currentIdx >= 0 ? questions[currentIdx] : null;
+    const masked = Boolean(this.stealthStyle.maskLabels);
+    const leadFakeCount = this.stealthStyle.leadFakeRows ? LEAD_FAKE_ROW_COUNT : 0;
 
     const firstMode = currentQuestion?.mode || questions[0]?.mode || "meaning_to_romaji";
-    const colTitleB = isMeaningMode(firstMode) ? "Mã hạng mục gốc" : "Mô tả đầu mục";
-    const colTitleC = firstMode === "meaning_to_japanese"
-      ? "Giá trị nhập (JP)"
-      : firstMode === "meaning_to_romaji"
-        ? "Giá trị nhập (Code)"
-        : "Diễn giải (VN)";
+    const colTitleB = masked
+      ? "Nội dung đối chiếu"
+      : (isMeaningMode(firstMode) ? "Mã hạng mục gốc" : "Mô tả đầu mục");
+    const colTitleC = masked
+      ? "Giá trị ghi nhận"
+      : firstMode === "meaning_to_japanese"
+        ? "Giá trị nhập (JP)"
+        : firstMode === "meaning_to_romaji"
+          ? "Giá trị nhập (Code)"
+          : "Diễn giải (VN)";
+    const colTitleE = masked ? "Ghi chú" : "Thời gian";
+    const colTitleF = masked ? "Nhóm" : "Phân loại";
 
     const hdr = this.document.createElement("tr");
     hdr.className = "gs-header-row";
@@ -603,22 +1096,41 @@ export class SheetsStealthController {
       <td>${escapeSheetsHtml(colTitleB)}</td>
       <td>${escapeSheetsHtml(colTitleC)}</td>
       <td>Trạng thái</td>
-      <td>Thời gian</td>
-      <td>Phân loại</td>
+      <td>${escapeSheetsHtml(colTitleE)}</td>
+      <td>${escapeSheetsHtml(colTitleF)}</td>
     `;
     tbody.appendChild(hdr);
 
+    if (leadFakeCount > 0) {
+      const leadRows = generateFakeBusinessRows(leadFakeCount, 0);
+      leadRows.forEach((fake, lIdx) => {
+        const tr = this.document.createElement("tr");
+        tr.className = "gs-fake-lead-row";
+        tr.innerHTML = `
+          <td class="gs-row-num">${lIdx + 2}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
+          <td>${escapeSheetsHtml(fake.b)}</td>
+          <td class="gs-num-cell">${escapeSheetsHtml(fake.c)}</td>
+          <td><span class="gs-status-tag ${fake.cls}">${escapeSheetsHtml(fake.d)}</span></td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.e)}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(fake.f)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
     const singleRowFakePool = this.singleRowMode
-      ? generateFakeBusinessRows(Math.max(questions.length, BOSS_REPORT_ROWS.length))
+      ? generateFakeBusinessRows(Math.max(questions.length, BOSS_REPORT_ROWS.length), leadFakeCount)
       : [];
 
     questions.forEach((question, idx) => {
-      const sheetRowNum = idx + 2;
+      const sheetRowNum = leadFakeCount + idx + 2;
       const isActiveRow = idx === currentIdx && !this.completedReport;
       const tr = this.document.createElement("tr");
 
       if (this.singleRowMode && !isActiveRow && !this.completedReport) {
         const fake = singleRowFakePool[idx % singleRowFakePool.length];
+        tr.className = "gs-fake-filler-row";
         tr.innerHTML = `
           <td class="gs-row-num">${sheetRowNum}</td>
           <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
@@ -632,41 +1144,49 @@ export class SheetsStealthController {
         return;
       }
 
+      tr.className = isActiveRow ? "gs-study-row gs-study-active" : "gs-study-row gs-study-inactive";
+
       const promptText = this.getQuestionPromptText(question);
       const lastTyped = question.userAnswers?.length
         ? question.userAnswers[question.userAnswers.length - 1]
         : "";
       const correctDisplay = this.getCorrectAnswerForDisplay(question);
       const secText = question.answerState !== "unanswered" && question.timeSpent > 0
-        ? `${question.timeSpent.toFixed(1)}s`
+        ? (masked ? "Đã soát" : `${question.timeSpent.toFixed(1)}s`)
         : "";
 
-      let statusHtml = `<span class="gs-status-tag gs-status-pending">Chờ nhập</span>`;
+      let statusHtml = `<span class="gs-status-tag gs-status-pending">${masked ? "Chờ duyệt" : "Chờ nhập"}</span>`;
       if (isActiveRow && question.practiceRepeatActive) {
-        statusHtml = `<span class="gs-status-tag gs-status-retry">Gõ lại → ${escapeSheetsHtml(correctDisplay)}</span>`;
+        statusHtml = masked
+          ? `<span class="gs-status-tag gs-status-retry" title="Đáp án: ${escapeSheetsHtml(correctDisplay)}">Đối chiếu lại</span>`
+          : `<span class="gs-status-tag gs-status-retry">Gõ lại → ${escapeSheetsHtml(correctDisplay)}</span>`;
       } else if (isActiveRow) {
-        statusHtml = `<span class="gs-status-tag gs-status-active">Đang nhập...</span>`;
+        statusHtml = `<span class="gs-status-tag gs-status-active">${masked ? "Đang soát" : "Đang nhập..."}</span>`;
       } else if (question.answerState === "correct") {
-        statusHtml = `<span class="gs-status-tag gs-status-ok">OK</span>`;
+        statusHtml = `<span class="gs-status-tag gs-status-ok">${masked ? "Hoàn thành" : "OK"}</span>`;
       } else if (question.answerState === "correct_retry") {
-        statusHtml = `<span class="gs-status-tag gs-status-retry">OK (lần 2)</span>`;
+        statusHtml = `<span class="gs-status-tag gs-status-retry">${masked ? "Đã đối chiếu" : "OK (lần 2)"}</span>`;
       } else if (question.answerState === "wrong") {
-        statusHtml = `<span class="gs-status-tag gs-status-wrong" title="Đáp án đúng: ${escapeSheetsHtml(correctDisplay)}">Lệch → ${escapeSheetsHtml(correctDisplay)}</span>`;
+        statusHtml = masked
+          ? `<span class="gs-status-tag gs-status-wrong" title="Chuẩn: ${escapeSheetsHtml(correctDisplay)}">Chênh lệch</span>`
+          : `<span class="gs-status-tag gs-status-wrong" title="Đáp án đúng: ${escapeSheetsHtml(correctDisplay)}">Lệch → ${escapeSheetsHtml(correctDisplay)}</span>`;
       }
 
       const inputCellHtml = isActiveRow
         ? `<td class="gs-cell-active"><input type="text" id="sheets-active-cell-input" class="gs-cell-input" autocomplete="off" spellcheck="false" placeholder="${escapeSheetsHtml(this.getInputPlaceholder(question))}" /></td>`
-        : `<td title="${escapeSheetsHtml(lastTyped)}">${escapeSheetsHtml(lastTyped)}</td>`;
+        : `<td title="${escapeSheetsHtml(lastTyped)}"><span class="gs-cell-val">${escapeSheetsHtml(lastTyped)}</span></td>`;
 
-      const tagText = question.vocab?.projectName || "N5";
+      const tagText = masked
+        ? disguiseProjectTag(question.vocab?.projectName, idx)
+        : (question.vocab?.projectName || "N5");
       tr.innerHTML = `
         <td class="gs-row-num ${isActiveRow ? "active-row-hdr" : ""}">${sheetRowNum}</td>
-        <td class="gs-muted-cell">${formatCode(idx)}</td>
-        <td title="${escapeSheetsHtml(promptText)}" class="${question.mode === "audio_to_meaning" && isActiveRow ? "gs-clickable-cell" : ""}" data-sheets-prompt-idx="${idx}">${escapeSheetsHtml(promptText)}</td>
+        <td class="gs-muted-cell"><span class="gs-cell-val">${formatCode(idx, masked)}</span></td>
+        <td title="${escapeSheetsHtml(promptText)}" class="${question.mode === "audio_to_meaning" && isActiveRow ? "gs-clickable-cell" : ""}" data-sheets-prompt-idx="${idx}"><span class="gs-cell-val">${escapeSheetsHtml(promptText)}</span></td>
         ${inputCellHtml}
-        <td>${statusHtml}</td>
-        <td class="gs-muted-cell gs-num-cell">${escapeSheetsHtml(secText)}</td>
-        <td class="gs-muted-cell" title="${escapeSheetsHtml(tagText)}">${escapeSheetsHtml(tagText)}</td>
+        <td><span class="gs-cell-val">${statusHtml}</span></td>
+        <td class="gs-muted-cell gs-num-cell"><span class="gs-cell-val">${escapeSheetsHtml(secText)}</span></td>
+        <td class="gs-muted-cell" title="${escapeSheetsHtml(tagText)}"><span class="gs-cell-val">${escapeSheetsHtml(tagText)}</span></td>
       `;
       if (isActiveRow) tr.id = "sheets-active-row";
       tbody.appendChild(tr);
@@ -675,23 +1195,34 @@ export class SheetsStealthController {
     if (this.completedReport) {
       const sumRow = this.document.createElement("tr");
       const r = this.completedReport;
-      sumRow.className = "gs-summary-row";
-      sumRow.innerHTML = `
-        <td class="gs-row-num active-row-hdr">${questions.length + 2}</td>
-        <td style="font-weight:700;">TỔNG</td>
-        <td style="font-weight:700;">Hoàn thành ${r.totalQuestions} câu (${r.accuracy}%)</td>
-        <td style="font-weight:700;">Đúng ngay: ${r.correctCount} · Lần 2: ${r.correctRetryCount} · Sai: ${r.wrongCount}</td>
-        <td><span class="gs-status-tag gs-status-ok">Đã lưu FSRS</span></td>
-        <td class="gs-num-cell">${r.averageTime.toFixed(1)}s/câu</td>
-        <td class="gs-muted-cell">Hoàn tất</td>
-      `;
+      const sumRowNum = leadFakeCount + questions.length + 2;
+      sumRow.className = "gs-summary-row gs-study-row gs-study-inactive";
+      sumRow.innerHTML = masked
+        ? `
+          <td class="gs-row-num active-row-hdr">${sumRowNum}</td>
+          <td style="font-weight:700;"><span class="gs-cell-val">TỔNG</span></td>
+          <td style="font-weight:700;"><span class="gs-cell-val">Tổng hợp ${r.totalQuestions} hạng mục (${r.accuracy}%)</span></td>
+          <td style="font-weight:700;"><span class="gs-cell-val">Đạt: ${r.correctCount} · Rà soát: ${r.correctRetryCount} · Lệch: ${r.wrongCount}</span></td>
+          <td><span class="gs-cell-val"><span class="gs-status-tag gs-status-ok">Đã đồng bộ</span></span></td>
+          <td class="gs-num-cell"><span class="gs-cell-val">${r.averageTime.toFixed(1)}s</span></td>
+          <td class="gs-muted-cell"><span class="gs-cell-val">Đã chốt</span></td>
+        `
+        : `
+          <td class="gs-row-num active-row-hdr">${sumRowNum}</td>
+          <td style="font-weight:700;"><span class="gs-cell-val">TỔNG</span></td>
+          <td style="font-weight:700;"><span class="gs-cell-val">Hoàn thành ${r.totalQuestions} câu (${r.accuracy}%)</span></td>
+          <td style="font-weight:700;"><span class="gs-cell-val">Đúng ngay: ${r.correctCount} · Lần 2: ${r.correctRetryCount} · Sai: ${r.wrongCount}</span></td>
+          <td><span class="gs-cell-val"><span class="gs-status-tag gs-status-ok">Đã lưu FSRS</span></span></td>
+          <td class="gs-num-cell"><span class="gs-cell-val">${r.averageTime.toFixed(1)}s/câu</span></td>
+          <td class="gs-muted-cell"><span class="gs-cell-val">Hoàn tất</span></td>
+        `;
       tbody.appendChild(sumRow);
     }
 
-    let nextRowNum = questions.length + (this.completedReport ? 3 : 2);
+    let nextRowNum = leadFakeCount + questions.length + (this.completedReport ? 3 : 2);
 
     if (this.extraFakeRowCount > 0) {
-      const fillerOffset = this.singleRowMode ? questions.length : 0;
+      const fillerOffset = leadFakeCount + (this.singleRowMode ? questions.length : 0);
       const fillerRows = generateFakeBusinessRows(this.extraFakeRowCount, fillerOffset);
       fillerRows.forEach(fake => {
         const tr = this.document.createElement("tr");
@@ -717,9 +1248,9 @@ export class SheetsStealthController {
     }
 
     if (currentQuestion && !this.completedReport) {
-      if (nameBox) nameBox.textContent = `C${currentIdx + 2}`;
+      if (nameBox) nameBox.textContent = `C${leadFakeCount + currentIdx + 2}`;
       if (!this.lastFxText) {
-        this.setFx(`=VLOOKUP("${formatCode(currentIdx)}", MasterData!A:D, 3, FALSE)`);
+        this.setFx(`=VLOOKUP("${formatCode(currentIdx, masked)}", MasterData!A:D, 3, FALSE)`);
       } else {
         this.setFx(this.lastFxText, this.lastFxTone);
       }
@@ -741,9 +1272,11 @@ export class SheetsStealthController {
         } catch {}
       }
     } else if (this.completedReport) {
-      if (nameBox) nameBox.textContent = `C${questions.length + 2}`;
+      if (nameBox) nameBox.textContent = `C${leadFakeCount + questions.length + 2}`;
       this.setFx(
-        `=COMPLETE("Hoàn tất ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%) — Bấm ↻ Làm lại hoặc Báo cáo chi tiết trên thanh công cụ")`,
+        masked
+          ? `=SUMIF(D${leadFakeCount + 2}:D${leadFakeCount + questions.length + 1}, "Hoàn thành") // ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%)`
+          : `=COMPLETE("Hoàn tất ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%) — Bấm ↻ Làm lại hoặc Báo cáo chi tiết trên thanh công cụ")`,
         "ok"
       );
     }

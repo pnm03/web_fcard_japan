@@ -3136,20 +3136,126 @@
           <button type="button" class="gs-tb-btn">%</button>
           <button type="button" class="gs-tb-btn">.0</button>
           <button type="button" class="gs-tb-btn">Arial ▾</button>
-          <button type="button" class="gs-tb-btn gs-tb-size">10</button>
+          <button type="button" class="gs-tb-btn gs-tb-size" id="sheets-tb-size-btn" title="Đổi nhanh cỡ chữ bảng tính">12.5</button>
           <div class="gs-tb-sep"></div>
           <button type="button" class="gs-tb-btn" style="font-weight:700;">B</button>
           <button type="button" class="gs-tb-btn" style="font-style:italic;">I</button>
-          <button type="button" class="gs-tb-btn" style="border-bottom:2px solid #1f1f1f;">A</button>
+          <button type="button" class="gs-tb-btn" id="sheets-tb-color-btn" title="Tùy chỉnh màu chữ, màu nền, độ mờ & chống lộ" style="border-bottom:2px solid #1f1f1f;">A</button>
           <div class="gs-tb-sep"></div>
           <button type="button" class="gs-tb-btn" id="sheets-tb-ime-btn" title="Nhấp hoặc ấn F2/F6/F7 để đổi bộ gõ Kana/Katakana/Trực tiếp">Input: Kana (あ)</button>
           <button type="button" class="gs-tb-btn" id="sheets-tb-reveal-btn" title="Hiện đáp án câu hiện tại (tính là chưa thuộc)">Xem đáp án</button>
           <button type="button" class="gs-tb-btn" id="sheets-tb-density-btn" title="Chuyển giữa hiển thị bảng đầy đủ hoặc siêu kín đáo chỉ 1 dòng đang gõ">Hiển thị: Bảng</button>
           <button type="button" class="gs-tb-btn" id="sheets-tb-fake-data-btn" title="Thêm +25 dòng dữ liệu công việc giả để bảng tính dày dặn hơn (Shift+Click để đặt lại)">+ Fake data</button>
+          <button type="button" class="gs-tb-btn" id="sheets-tb-style-btn" title="Chỉnh màu chữ, màu nền, độ mờ, độ nhòe và chống lộ">Màu &amp; Mờ ▾</button>
           <button type="button" class="gs-tb-btn" id="sheets-tb-boss-btn" title="Ẩn nhanh sang bảng báo cáo KPI (hoặc nhấn Esc 2 lần)">Ẩn nhanh (Esc×2)</button>
           <button type="button" class="gs-tb-btn gs-tb-action-accent" id="sheets-tb-restart-btn" style="display:none;" title="Làm lại bộ từ vừa kiểm tra">↻ Làm lại</button>
           <button type="button" class="gs-tb-btn gs-tb-action-accent" id="sheets-tb-report-btn" style="display:none;" title="Mở báo cáo kết quả đầy đủ">Báo cáo chi tiết</button>
           <button type="button" class="gs-tb-btn" id="sheets-tb-exit-btn" title="Thoát chế độ Google Sheets về giao diện chính">Thoát bảng</button>
+        </div>
+
+        <div id="sheets-style-popover" class="gs-style-popover" hidden role="dialog" aria-label="Tùy chỉnh hiển thị ngụy trang">
+          <div class="gs-sp-header">
+            <span class="gs-sp-title">Màu sắc, Độ mờ &amp; Chống lộ</span>
+            <div class="gs-sp-head-actions">
+              <button type="button" class="gs-sp-mini-btn" id="sheets-style-reset-btn">Mặc định</button>
+              <button type="button" class="gs-sp-close-btn" id="sheets-style-close-btn" title="Đóng">×</button>
+            </div>
+          </div>
+
+          <div class="gs-sp-section">
+            <div class="gs-sp-label">Chọn nhanh cấu hình</div>
+            <div class="gs-sp-presets">
+              <button type="button" class="gs-sp-preset-btn" data-gs-preset="default">Chuẩn</button>
+              <button type="button" class="gs-sp-preset-btn" data-gs-preset="subtle">Mờ nhẹ</button>
+              <button type="button" class="gs-sp-preset-btn" data-gs-preset="ultra">Siêu kín</button>
+              <button type="button" class="gs-sp-preset-btn" data-gs-preset="dark">Tối dịu</button>
+            </div>
+          </div>
+
+          <div class="gs-sp-section">
+            <div class="gs-sp-slider-row">
+              <label for="sheets-opt-study-opacity">Độ mờ dòng học</label>
+              <span id="sheets-val-study-opacity" class="gs-sp-val">100%</span>
+            </div>
+            <input type="range" id="sheets-opt-study-opacity" class="gs-sp-range" min="10" max="100" step="5" value="100" />
+
+            <div class="gs-sp-slider-row">
+              <label for="sheets-opt-table-opacity">Độ mờ toàn bảng</label>
+              <span id="sheets-val-table-opacity" class="gs-sp-val">100%</span>
+            </div>
+            <input type="range" id="sheets-opt-table-opacity" class="gs-sp-range" min="15" max="100" step="5" value="100" />
+
+            <div class="gs-sp-slider-row">
+              <label for="sheets-opt-study-blur">Độ nhòe chữ học (Blur)</label>
+              <span id="sheets-val-study-blur" class="gs-sp-val">0px</span>
+            </div>
+            <input type="range" id="sheets-opt-study-blur" class="gs-sp-range" min="0" max="4" step="0.5" value="0" />
+
+            <div class="gs-sp-slider-row">
+              <label for="sheets-opt-font-size">Cỡ chữ bảng tính</label>
+              <span id="sheets-val-font-size" class="gs-sp-val">12.5px</span>
+            </div>
+            <input type="range" id="sheets-opt-font-size" class="gs-sp-range" min="9.5" max="15" step="0.5" value="12.5" />
+          </div>
+
+          <div class="gs-sp-section">
+            <div class="gs-sp-color-group">
+              <span class="gs-sp-label">Màu chữ học</span>
+              <div class="gs-sp-swatches">
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#1f1f1f" style="background:#1f1f1f;" title="Đen chuẩn"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#5f6368" style="background:#5f6368;" title="Xám đậm"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#80868b" style="background:#80868b;" title="Xám vừa"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#9aa0a6" style="background:#9aa0a6;" title="Xám mờ"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#bdc1c6" style="background:#bdc1c6;" title="Rất nhạt"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="studyTextColor" data-gs-color="#3b5b92" style="background:#3b5b92;" title="Xanh dịu"></button>
+                <input type="color" id="sheets-opt-text-color" class="gs-sp-color-input" value="#1f1f1f" title="Chọn màu chữ tùy ý" />
+              </div>
+            </div>
+
+            <div class="gs-sp-color-group">
+              <span class="gs-sp-label">Màu nền bảng</span>
+              <div class="gs-sp-swatches">
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#ffffff" style="background:#ffffff;" title="Trắng chuẩn"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#f8f9fa" style="background:#f8f9fa;" title="Xám nhạt"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#eff1f3" style="background:#eff1f3;" title="Xám công sở"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#faf7f0" style="background:#faf7f0;" title="Kem dịu mắt"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#eef4f8" style="background:#eef4f8;" title="Xanh nhạt"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="gridBgColor" data-gs-color="#1e1f22" style="background:#1e1f22;" title="Nền tối dịu"></button>
+                <input type="color" id="sheets-opt-bg-color" class="gs-sp-color-input" value="#ffffff" title="Chọn màu nền tùy ý" />
+              </div>
+            </div>
+
+            <div class="gs-sp-color-group">
+              <span class="gs-sp-label">Viền ô đang gõ</span>
+              <div class="gs-sp-swatches">
+                <button type="button" class="gs-swatch" data-gs-color-target="activeOutlineColor" data-gs-color="#1a73e8" style="background:#1a73e8;" title="Xanh Sheets"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="activeOutlineColor" data-gs-color="#9aa0a6" style="background:#9aa0a6;" title="Xám kín đáo"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="activeOutlineColor" data-gs-color="#5f6368" style="background:#5f6368;" title="Xám đậm"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="activeOutlineColor" data-gs-color="#188038" style="background:#188038;" title="Xanh Excel"></button>
+                <button type="button" class="gs-swatch" data-gs-color-target="activeOutlineColor" data-gs-color="#e1e3e1" style="background:#e1e3e1;" title="Tệp viền lưới (ẩn khung xanh)"></button>
+                <input type="color" id="sheets-opt-outline-color" class="gs-sp-color-input" value="#1a73e8" title="Chọn màu viền ô tùy ý" />
+              </div>
+            </div>
+          </div>
+
+          <div class="gs-sp-section gs-sp-toggles">
+            <label class="gs-sp-check">
+              <input type="checkbox" id="sheets-opt-mask-labels" />
+              <span>Ẩn chữ lộ (JP, Từ vựng, FSRS → mã dự án)</span>
+            </label>
+            <label class="gs-sp-check">
+              <input type="checkbox" id="sheets-opt-lead-fake" />
+              <span>Chèn dòng giả lên đầu (đẩy dòng học xuống giữa)</span>
+            </label>
+            <label class="gs-sp-check">
+              <input type="checkbox" id="sheets-opt-dim-inactive" />
+              <span>Chỉ rõ dòng đang gõ (làm mờ/nhòe dòng học khác)</span>
+            </label>
+            <label class="gs-sp-check">
+              <input type="checkbox" id="sheets-opt-muted-badges" />
+              <span>Hạ màu nhãn trạng thái (bỏ màu xanh/đỏ nổi)</span>
+            </label>
+          </div>
         </div>
       </div>
 
