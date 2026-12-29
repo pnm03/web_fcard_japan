@@ -1079,8 +1079,7 @@ export class SheetsStealthController {
     if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= questions.length) return false;
     const currentQ = this.session.getCurrentQuestion?.();
     if (currentQ?.practiceRepeatActive) {
-      this.focusActiveStudyCell();
-      return false;
+      currentQ.practiceRepeatActive = false;
     }
     if (questions[targetIdx]?.answerState !== "unanswered") {
       return false;
@@ -1104,8 +1103,9 @@ export class SheetsStealthController {
     if (!this.active || this.bossMode || !this.session || this.completedReport) return false;
     const currentQ = this.session.getCurrentQuestion?.();
     if (currentQ?.practiceRepeatActive) {
-      this.focusActiveStudyCell();
-      return false;
+      currentQ.practiceRepeatActive = false;
+      this.advanceOrFinish();
+      return true;
     }
     const currentIdx = this.session.currentIndex ?? 0;
     const nextIdx = this.findNextUnansweredIndex(currentIdx, direction);
@@ -1186,19 +1186,22 @@ export class SheetsStealthController {
 
   getInputPlaceholder(question) {
     if (!question) return "";
-    if (this.stealthStyle.maskLabels) {
-      if (question.practiceRepeatActive) {
-        return `Xác nhận lại: ${this.getCorrectAnswerForDisplay(question)}`;
+    if (question.practiceRepeatActive) {
+      if (this.stealthStyle.maskTypingChars) {
+        return "Gõ lại 1 lần (hoặc Tab bỏ qua)...";
       }
+      const correctDisplay = this.getCorrectAnswerForDisplay(question);
+      return this.stealthStyle.maskLabels
+        ? `Gõ lại: ${correctDisplay} (Tab bỏ qua)`
+        : `Gõ lại 1 lần để nhớ: ${correctDisplay} (Tab bỏ qua)`;
+    }
+    if (this.stealthStyle.maskLabels) {
       const reqCount = question.requiredMeaningAnswers?.length || 1;
       const doneCount = question.completedMeaningAnswerIndexes?.length || 0;
       if (reqCount > 1) {
         return `Nhập mục (${doneCount}/${reqCount})...`;
       }
       return "Nhập dữ liệu...";
-    }
-    if (question.practiceRepeatActive) {
-      return `Gõ lại 1 lần để nhớ: ${this.getCorrectAnswerForDisplay(question)}`;
     }
     if (question.mode === "meaning_to_japanese") {
       return this.prefersKatakanaInput(question.vocab)
@@ -1743,11 +1746,14 @@ export class SheetsStealthController {
         this.setFx(`✓ Đã gõ lại chuẩn: ${this.getCorrectAnswerForDisplay(question)}`, "ok");
         this.advanceOrFinish();
       } else if (res.status === "near_match") {
-        this.setFx(`#TYPO: Gần đúng ("${answer}") — Kiểm tra chính tả rồi gõ lại`, "hint");
+        question.practiceRepeatActive = true;
+        this.setFx(`#TYPO: Gần đúng ("${answer}") — Kiểm tra chính tả rồi gõ lại (hoặc Tab bỏ qua)`, "hint");
         inputEl.focus();
       } else {
+        // submitPracticeAnswer() đặt practiceRepeatActive = false nên phải bật lại để không kẹt ô
+        question.practiceRepeatActive = true;
         inputEl.value = "";
-        this.setFx(`#RETRY: Chưa khớp ("${answer}") · Hãy gõ lại: ${res.correctAnswer}`, "error");
+        this.setFx(`#RETRY: Chưa khớp ("${answer}") · Gõ lại: ${res.correctAnswer || this.getCorrectAnswerForDisplay(question)} (hoặc nhấn Tab bỏ qua)`, "error");
         inputEl.focus();
       }
       return;
@@ -1755,7 +1761,12 @@ export class SheetsStealthController {
 
     const result = this.session.submitAnswer(answer);
 
-    if (result.status === "near_match") {
+    if (result.status === "error") {
+      this.advanceOrFinish();
+      return;
+    }
+
+    if (result.status === "near_match" || result.status === "meaning_near") {
       this.setFx(`#TYPO: Gần đúng ("${answer}") — Kiểm tra chính tả rồi nhập lại (không trừ lượt)`, "hint");
       inputEl.focus();
       return;

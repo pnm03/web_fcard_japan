@@ -698,3 +698,116 @@ test("Điều khiển riêng cột gõ (Cột C): chỉnh màu, độ mờ, blur
 
   controller.deactivate();
 });
+
+test("Bước gõ lại sau khi sai (practiceRepeat) không bị kẹt ô khi gõ nhầm, hỗ trợ meaning_near và nhấn Tab để bỏ qua", () => {
+  const doc = createMockDocument();
+  const questions = [
+    {
+      vocab: { id: "v4-18", japanese: "ごぜん", romaji: "gozen", meaning: "Sáng, trước 12 giờ trưa", projectName: "Từ vựng bài 4" },
+      mode: "jp_to_meaning",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatUsed: false,
+      practiceRepeatActive: false
+    },
+    {
+      vocab: { id: "v4-19", japanese: "ごご", romaji: "gogo", meaning: "Chiều, sau 12 giờ trưa", projectName: "Từ vựng bài 4" },
+      mode: "jp_to_meaning",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatUsed: false,
+      practiceRepeatActive: false
+    }
+  ];
+
+  const mockSession = {
+    questions,
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[this.currentIndex] || null; },
+    nextQuestion() {
+      if (this.currentIndex < this.questions.length - 1) {
+        this.currentIndex += 1;
+        return true;
+      }
+      return false;
+    },
+    canPracticeRepeatCurrentQuestion() {
+      const q = this.getCurrentQuestion();
+      return Boolean(q && q.answerState === "wrong" && !q.practiceRepeatUsed);
+    },
+    startPracticeRepeat() {
+      const q = this.getCurrentQuestion();
+      q.practiceRepeatUsed = true;
+      q.practiceRepeatActive = true;
+      return true;
+    },
+    submitPracticeAnswer(val) {
+      const q = this.getCurrentQuestion();
+      const ok = val === "Sáng";
+      // Giả lập đúng hành vi QuizSession.submitPracticeAnswer() đặt practiceRepeatActive = false
+      q.practiceRepeatActive = false;
+      return {
+        status: ok ? "practice_correct" : "practice_wrong",
+        isCorrect: ok,
+        correctAnswer: q.vocab.meaning
+      };
+    },
+    submitAnswer(val) {
+      const q = this.getCurrentQuestion();
+      if (q.answerState !== "unanswered") return { status: "error" };
+      if (val === "Snag") return { status: "meaning_near", isCorrect: false };
+      q.answerState = "wrong";
+      q.userAnswers.push(val);
+      return { status: "wrong", isCorrect: false, correctAnswer: q.vocab.meaning };
+    },
+    complete() {
+      this.completed = true;
+      return { totalQuestions: 2, correctCount: 0, correctRetryCount: 0, wrongCount: 2, accuracy: 0, averageTime: 1 };
+    }
+  };
+
+  const controller = new SheetsStealthController({
+    document: doc,
+    randomSeed: 55,
+    getCorrectAnswerForDisplay: q => q.vocab.meaning
+  });
+  controller.activate(mockSession);
+
+  const input = doc.byId.get("sheets-active-cell-input");
+
+  // 1. Gõ gần đúng từ nhiều nghĩa -> báo #TYPO chứ không đứng im
+  input.value = "Snag";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.ok(doc.byId.get("sheets-formula-display").textContent.includes("#TYPO"));
+  assert.equal(questions[0].answerState, "unanswered");
+
+  // 2. Gõ sai hẳn -> vào bước gõ lại practiceRepeatActive
+  input.value = "chiều";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(questions[0].practiceRepeatActive, true);
+
+  // 3. Gõ nhầm ở bước gõ lại -> KHÔNG bị kẹt ô (practiceRepeatActive được bật lại để gõ tiếp)
+  input.value = "sai tiep";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(questions[0].practiceRepeatActive, true, "Sau practice_wrong phải giữ practiceRepeatActive = true để không kẹt ô");
+  assert.ok(doc.byId.get("sheets-formula-display").textContent.includes("#RETRY"));
+
+  // 4. Gõ lại đúng -> vượt qua và chuyển sang câu 2
+  input.value = "Sáng";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(mockSession.currentIndex, 1, "Gõ lại đúng sau practice_wrong phải chuyển sang câu tiếp theo");
+
+  // 5. Câu 2 sai -> vào practiceRepeatActive -> nhấn Tab trên ô trống để bỏ qua và kết thúc phiên gọn gàng
+  input.value = "sai";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(questions[1].practiceRepeatActive, true);
+  input.value = "";
+  input.dispatch("keydown", { key: "Tab" });
+  assert.equal(questions[1].practiceRepeatActive, false);
+  assert.equal(mockSession.completed, true, "Nhấn Tab khi ô trống ở bước gõ lại phải bỏ qua sạch sẽ");
+
+  controller.deactivate();
+});
