@@ -31,6 +31,13 @@ export const DEFAULT_STEALTH_STYLE = Object.freeze({
   studyTextColor: "#1f1f1f",
   gridBgColor: "#ffffff",
   activeOutlineColor: "#1a73e8",
+  inputOpacity: 100,
+  inputBlur: 0,
+  inputFontSize: 12.5,
+  inputTextColor: "#1f1f1f",
+  inputBgColor: "",
+  maskAnsweredColC: true,
+  maskTypingChars: false,
   interleaveFake: true,
   hideUpcoming: true,
   maskLabels: true,
@@ -49,6 +56,13 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#6b7280",
     gridBgColor: "#f8f9fa",
     activeOutlineColor: "#9aa0a6",
+    inputOpacity: 40,
+    inputBlur: 0.5,
+    inputFontSize: 11,
+    inputTextColor: "#80868b",
+    inputBgColor: "#f8f9fa",
+    maskAnsweredColC: true,
+    maskTypingChars: false,
     interleaveFake: true,
     hideUpcoming: true,
     maskLabels: true,
@@ -64,6 +78,13 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#9aa0a6",
     gridBgColor: "#eff1f3",
     activeOutlineColor: "#d2d6dc",
+    inputOpacity: 20,
+    inputBlur: 1.5,
+    inputFontSize: 9.5,
+    inputTextColor: "#bfc4cb",
+    inputBgColor: "#eceff3",
+    maskAnsweredColC: true,
+    maskTypingChars: false,
     interleaveFake: true,
     hideUpcoming: true,
     maskLabels: true,
@@ -79,6 +100,13 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#9aa0a6",
     gridBgColor: "#1e1f22",
     activeOutlineColor: "#5f6368",
+    inputOpacity: 45,
+    inputBlur: 0,
+    inputFontSize: 11,
+    inputTextColor: "#7c828d",
+    inputBgColor: "#1e1f22",
+    maskAnsweredColC: true,
+    maskTypingChars: false,
     interleaveFake: true,
     hideUpcoming: true,
     maskLabels: true,
@@ -112,20 +140,30 @@ export function normalizeStealthStyle(raw = {}) {
   const preset = Object.prototype.hasOwnProperty.call(STEALTH_STYLE_PRESETS, src.preset)
     ? src.preset
     : "custom";
+  const base = STEALTH_STYLE_PRESETS[preset] || DEFAULT_STEALTH_STYLE;
+  const rawInputBg = src.inputBgColor === undefined ? base.inputBgColor : String(src.inputBgColor || "").trim().toLowerCase();
+  const inputBgColor = rawInputBg === "" ? "" : normalizeHexColor(rawInputBg, "");
   return {
     preset,
-    studyOpacity: Math.round(clampNumber(src.studyOpacity, 10, 100, DEFAULT_STEALTH_STYLE.studyOpacity)),
-    tableOpacity: Math.round(clampNumber(src.tableOpacity, 15, 100, DEFAULT_STEALTH_STYLE.tableOpacity)),
-    studyBlur: Math.round(clampNumber(src.studyBlur, 0, 4, DEFAULT_STEALTH_STYLE.studyBlur) * 2) / 2,
-    fontSize: Math.round(clampNumber(src.fontSize, 9.5, 15, DEFAULT_STEALTH_STYLE.fontSize) * 2) / 2,
-    studyTextColor: normalizeHexColor(src.studyTextColor, DEFAULT_STEALTH_STYLE.studyTextColor),
-    gridBgColor: normalizeHexColor(src.gridBgColor, DEFAULT_STEALTH_STYLE.gridBgColor),
-    activeOutlineColor: normalizeHexColor(src.activeOutlineColor, DEFAULT_STEALTH_STYLE.activeOutlineColor),
-    interleaveFake: src.interleaveFake === undefined ? DEFAULT_STEALTH_STYLE.interleaveFake : Boolean(src.interleaveFake),
-    hideUpcoming: src.hideUpcoming === undefined ? DEFAULT_STEALTH_STYLE.hideUpcoming : Boolean(src.hideUpcoming),
-    maskLabels: src.maskLabels === undefined ? DEFAULT_STEALTH_STYLE.maskLabels : Boolean(src.maskLabels),
-    dimInactive: Boolean(src.dimInactive),
-    mutedBadges: Boolean(src.mutedBadges)
+    studyOpacity: Math.round(clampNumber(src.studyOpacity, 10, 100, base.studyOpacity)),
+    tableOpacity: Math.round(clampNumber(src.tableOpacity, 15, 100, base.tableOpacity)),
+    studyBlur: Math.round(clampNumber(src.studyBlur, 0, 4, base.studyBlur) * 2) / 2,
+    fontSize: Math.round(clampNumber(src.fontSize, 9.5, 15, base.fontSize) * 2) / 2,
+    studyTextColor: normalizeHexColor(src.studyTextColor, base.studyTextColor),
+    gridBgColor: normalizeHexColor(src.gridBgColor, base.gridBgColor),
+    activeOutlineColor: normalizeHexColor(src.activeOutlineColor, base.activeOutlineColor),
+    inputOpacity: Math.round(clampNumber(src.inputOpacity, 5, 100, base.inputOpacity)),
+    inputBlur: Math.round(clampNumber(src.inputBlur, 0, 6, base.inputBlur) * 2) / 2,
+    inputFontSize: Math.round(clampNumber(src.inputFontSize, 8, 15, base.inputFontSize) * 2) / 2,
+    inputTextColor: normalizeHexColor(src.inputTextColor, base.inputTextColor),
+    inputBgColor,
+    maskAnsweredColC: src.maskAnsweredColC === undefined ? base.maskAnsweredColC : Boolean(src.maskAnsweredColC),
+    maskTypingChars: src.maskTypingChars === undefined ? base.maskTypingChars : Boolean(src.maskTypingChars),
+    interleaveFake: src.interleaveFake === undefined ? base.interleaveFake : Boolean(src.interleaveFake),
+    hideUpcoming: src.hideUpcoming === undefined ? base.hideUpcoming : Boolean(src.hideUpcoming),
+    maskLabels: src.maskLabels === undefined ? base.maskLabels : Boolean(src.maskLabels),
+    dimInactive: src.dimInactive === undefined ? base.dimInactive : Boolean(src.dimInactive),
+    mutedBadges: src.mutedBadges === undefined ? base.mutedBadges : Boolean(src.mutedBadges)
   };
 }
 
@@ -471,6 +509,13 @@ export class SheetsStealthController {
       s.studyTextColor !== d.studyTextColor ||
       s.gridBgColor !== d.gridBgColor ||
       s.activeOutlineColor !== d.activeOutlineColor ||
+      s.inputOpacity !== d.inputOpacity ||
+      s.inputBlur !== d.inputBlur ||
+      s.inputFontSize !== d.inputFontSize ||
+      s.inputTextColor !== d.inputTextColor ||
+      s.inputBgColor !== d.inputBgColor ||
+      s.maskAnsweredColC !== d.maskAnsweredColC ||
+      s.maskTypingChars !== d.maskTypingChars ||
       s.interleaveFake !== d.interleaveFake ||
       s.hideUpcoming !== d.hideUpcoming ||
       s.maskLabels !== d.maskLabels ||
@@ -485,7 +530,8 @@ export class SheetsStealthController {
     if (shell?.style) {
       const studyOp = (s.studyOpacity / 100).toFixed(2);
       const tableOp = (s.tableOpacity / 100).toFixed(2);
-      const fxOp = (Math.max(25, Math.min(s.studyOpacity, s.tableOpacity)) / 100).toFixed(2);
+      const inputOp = (s.inputOpacity / 100).toFixed(2);
+      const fxOp = (Math.max(25, Math.min(s.studyOpacity, s.tableOpacity, s.inputOpacity)) / 100).toFixed(2);
       const vars = {
         "--gs-study-opacity": studyOp,
         "--gs-table-opacity": tableOp,
@@ -494,7 +540,12 @@ export class SheetsStealthController {
         "--gs-font-size": `${s.fontSize}px`,
         "--gs-study-text-color": s.studyTextColor,
         "--gs-grid-bg": s.gridBgColor,
-        "--gs-active-outline": s.activeOutlineColor
+        "--gs-active-outline": s.activeOutlineColor,
+        "--gs-input-opacity": inputOp,
+        "--gs-input-blur": `${s.inputBlur}px`,
+        "--gs-input-font-size": `${s.inputFontSize}px`,
+        "--gs-input-text-color": s.inputTextColor,
+        "--gs-input-bg": s.inputBgColor || s.gridBgColor
       };
       Object.entries(vars).forEach(([key, val]) => {
         if (typeof shell.style.setProperty === "function") {
@@ -507,6 +558,7 @@ export class SheetsStealthController {
     if (shell?.classList) {
       shell.classList.toggle("gs-dim-inactive", Boolean(s.dimInactive));
       shell.classList.toggle("gs-muted-badges", Boolean(s.mutedBadges));
+      shell.classList.toggle("gs-mask-typing", Boolean(s.maskTypingChars));
       shell.classList.toggle("gs-dark-grid", isDarkHexColor(s.gridBgColor));
     }
     this.syncStyleControlsUI();
@@ -528,6 +580,17 @@ export class SheetsStealthController {
       const el = this.document.getElementById(id);
       if (el) el.checked = Boolean(checked);
     };
+
+    setVal("sheets-opt-input-opacity", s.inputOpacity);
+    setText("sheets-val-input-opacity", `${s.inputOpacity}%`);
+    setVal("sheets-opt-input-blur", s.inputBlur);
+    setText("sheets-val-input-blur", `${s.inputBlur}px`);
+    setVal("sheets-opt-input-size", s.inputFontSize);
+    setText("sheets-val-input-size", `${s.inputFontSize}px`);
+    setVal("sheets-opt-input-color", s.inputTextColor);
+    setVal("sheets-opt-input-bg", s.inputBgColor || s.gridBgColor);
+    setChecked("sheets-opt-mask-answered-c", s.maskAnsweredColC);
+    setChecked("sheets-opt-mask-typing", s.maskTypingChars);
 
     setVal("sheets-opt-study-opacity", s.studyOpacity);
     setText("sheets-val-study-opacity", `${s.studyOpacity}%`);
@@ -604,7 +667,8 @@ export class SheetsStealthController {
     const needsRender =
       prev.maskLabels !== next.maskLabels ||
       prev.interleaveFake !== next.interleaveFake ||
-      prev.hideUpcoming !== next.hideUpcoming;
+      prev.hideUpcoming !== next.hideUpcoming ||
+      prev.maskAnsweredColC !== next.maskAnsweredColC;
 
     this.stealthStyle = next;
     this.saveStealthStyle();
@@ -646,6 +710,7 @@ export class SheetsStealthController {
         prev.maskLabels !== this.stealthStyle.maskLabels ||
         prev.interleaveFake !== this.stealthStyle.interleaveFake ||
         prev.hideUpcoming !== this.stealthStyle.hideUpcoming ||
+        prev.maskAnsweredColC !== this.stealthStyle.maskAnsweredColC ||
         this.extraFakeRowCount > 0;
       if (needsRender) {
         if (this.lastFxText.startsWith("=VLOOKUP(")) {
@@ -756,6 +821,27 @@ export class SheetsStealthController {
       if (el) el.addEventListener(eventName, handler);
     };
 
+    bindInput("sheets-opt-input-opacity", "input", e => {
+      this.updateStealthStyle({ inputOpacity: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-input-blur", "input", e => {
+      this.updateStealthStyle({ inputBlur: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-input-size", "input", e => {
+      this.updateStealthStyle({ inputFontSize: Number(e?.target?.value) });
+    });
+    bindInput("sheets-opt-input-color", "input", e => {
+      this.updateStealthStyle({ inputTextColor: e?.target?.value });
+    });
+    bindInput("sheets-opt-input-bg", "input", e => {
+      this.updateStealthStyle({ inputBgColor: e?.target?.value });
+    });
+    bindInput("sheets-opt-mask-answered-c", "change", e => {
+      this.updateStealthStyle({ maskAnsweredColC: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-mask-typing", "change", e => {
+      this.updateStealthStyle({ maskTypingChars: Boolean(e?.target?.checked) });
+    });
     bindInput("sheets-opt-study-opacity", "input", e => {
       this.updateStealthStyle({ studyOpacity: Number(e?.target?.value) });
     });
@@ -807,7 +893,7 @@ export class SheetsStealthController {
         sw.addEventListener("click", () => {
           const target = sw.getAttribute?.("data-gs-color-target");
           const color = sw.getAttribute?.("data-gs-color");
-          if (target && color) {
+          if (target && color !== null) {
             this.updateStealthStyle({ [target]: color });
           }
         });
@@ -1462,9 +1548,12 @@ export class SheetsStealthController {
         noteText = "Chờ duyệt";
       }
 
+      const maskAnsweredColC = Boolean(this.stealthStyle.maskAnsweredColC);
       const inputCellHtml = isActiveRow
-        ? `<td class="gs-cell-active"><input type="text" id="sheets-active-cell-input" class="gs-cell-input" autocomplete="off" spellcheck="false" placeholder="${escapeSheetsHtml(this.getInputPlaceholder(question))}" /></td>`
-        : `<td title="${escapeSheetsHtml(lastTyped)}"><span class="gs-cell-val">${escapeSheetsHtml(lastTyped)}</span></td>`;
+        ? `<td class="gs-cell-active gs-col-input-cell"><input type="text" id="sheets-active-cell-input" class="gs-cell-input" autocomplete="off" spellcheck="false" placeholder="${escapeSheetsHtml(this.getInputPlaceholder(question))}" /></td>`
+        : maskAnsweredColC && question.answerState !== "unanswered"
+          ? `<td class="gs-num-cell" title="Đã nhập: ${escapeSheetsHtml(lastTyped)} · Chuẩn: ${escapeSheetsHtml(correctDisplay)}"><span class="gs-cell-val">${escapeSheetsHtml(disguiseFake.c)}</span></td>`
+          : `<td class="gs-col-input-cell" title="${escapeSheetsHtml(lastTyped)}"><span class="gs-col-input-val">${escapeSheetsHtml(lastTyped)}</span></td>`;
 
       const projectCode = disguiseProjectTag(question.vocab?.projectName, idx);
       const colFText = masked ? disguiseFake.f : (question.vocab?.projectName || "N5");
@@ -1594,6 +1683,13 @@ export class SheetsStealthController {
     }
 
     const onInput = () => {
+      const hideLiveEcho =
+        this.stealthStyle.maskTypingChars ||
+        this.stealthStyle.inputBlur > 0 ||
+        this.stealthStyle.inputOpacity <= 50;
+      if (hideLiveEcho) {
+        return;
+      }
       if (inputEl.value) {
         this.setFx(inputEl.value);
       }

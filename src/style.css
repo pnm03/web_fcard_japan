@@ -16370,6 +16370,10 @@ body.sheets-stealth-active .sync-toast {
   pointer-events: none;
 }
 
+.sheets-stealth-shell td.gs-col-input-cell {
+  background: var(--gs-input-bg, var(--gs-grid-bg, #ffffff)) !important;
+}
+
 .sheets-stealth-shell .gs-cell-input {
   width: 100%;
   height: 26px;
@@ -16377,14 +16381,22 @@ body.sheets-stealth-active .sync-toast {
   outline: none;
   padding: 0 8px;
   font-family: inherit;
-  font-size: var(--gs-font-size, 12.5px);
-  color: var(--gs-study-text-color, #1f1f1f);
-  opacity: var(--gs-study-opacity, 1);
+  font-size: var(--gs-input-font-size, var(--gs-font-size, 12.5px));
+  color: var(--gs-input-text-color, var(--gs-study-text-color, #1f1f1f));
+  opacity: var(--gs-input-opacity, var(--gs-study-opacity, 1));
+  filter: blur(var(--gs-input-blur, 0px));
   background: transparent;
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.sheets-stealth-shell.gs-mask-typing .gs-cell-input {
+  -webkit-text-security: disc;
+  text-security: disc;
 }
 
 .sheets-stealth-shell .gs-cell-input::placeholder {
-  color: #9aa0a6;
+  color: var(--gs-input-text-color, #9aa0a6);
+  opacity: 0.55;
   font-style: italic;
 }
 
@@ -16516,6 +16528,23 @@ body.sheets-stealth-active .sync-toast {
   filter: blur(0px);
 }
 
+.sheets-stealth-shell tr.gs-study-row td.gs-col-input-cell .gs-col-input-val {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  font-size: var(--gs-input-font-size, var(--gs-font-size, 12.5px));
+  color: var(--gs-input-text-color, var(--gs-study-text-color, #1f1f1f));
+  opacity: var(--gs-input-opacity, var(--gs-study-opacity, 1));
+  filter: blur(var(--gs-input-blur, 0px));
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.sheets-stealth-shell tr.gs-study-row td.gs-col-input-cell:not(.gs-cell-active):hover .gs-col-input-val {
+  filter: blur(0px);
+}
+
 .sheets-stealth-shell tr.gs-study-disguised {
   cursor: pointer;
 }
@@ -16641,6 +16670,36 @@ body.sheets-stealth-active .sync-toast {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
   padding: 12px 14px;
   font-size: 12.5px;
+}
+
+.sheets-stealth-shell .gs-sp-colc-box {
+  background: #f8fafd;
+  border: 1px solid #d8e3f4;
+  border-radius: 8px;
+  padding: 9px 10px !important;
+}
+
+.sheets-stealth-shell .gs-sp-section-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0b57d0;
+  margin-bottom: 6px;
+}
+
+.sheets-stealth-shell .gs-sp-colc-toggles {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #d8e3f4;
+}
+
+.sheets-stealth-shell .gs-swatch-auto {
+  background: #ffffff;
+  color: #5f6368;
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sheets-stealth-shell .gs-style-popover[hidden] {

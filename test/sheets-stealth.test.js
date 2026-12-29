@@ -115,6 +115,16 @@ function createMockDocument() {
     "sheets-style-popover",
     "sheets-style-reset-btn",
     "sheets-style-close-btn",
+    "sheets-opt-input-opacity",
+    "sheets-val-input-opacity",
+    "sheets-opt-input-blur",
+    "sheets-val-input-blur",
+    "sheets-opt-input-size",
+    "sheets-val-input-size",
+    "sheets-opt-input-color",
+    "sheets-opt-input-bg",
+    "sheets-opt-mask-answered-c",
+    "sheets-opt-mask-typing",
     "sheets-opt-study-opacity",
     "sheets-val-study-opacity",
     "sheets-opt-table-opacity",
@@ -179,6 +189,11 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(html.includes('id="sheets-tb-style-btn"'), "Phải có nút Màu & Mờ trên thanh công cụ Google Sheets");
   assert.ok(html.includes('id="sheets-style-popover"'), "Phải có bảng tùy chỉnh #sheets-style-popover");
   assert.ok(html.includes('id="sheets-opt-study-opacity"'), "Phải có thanh trượt chỉnh độ mờ dòng học");
+  assert.ok(html.includes('id="sheets-opt-input-opacity"'), "Phải có thanh trượt chỉnh độ mờ riêng cột gõ (Cột C)");
+  assert.ok(html.includes('id="sheets-opt-input-blur"'), "Phải có thanh trượt chỉnh độ nhòe riêng cột gõ");
+  assert.ok(html.includes('id="sheets-opt-input-color"'), "Phải có bộ chọn màu chữ riêng cột gõ");
+  assert.ok(html.includes('id="sheets-opt-mask-answered-c"'), "Phải có công tắc đổi ô cột C đã gõ thành số liệu ERP");
+  assert.ok(html.includes('id="sheets-opt-mask-typing"'), "Phải có công tắc che chữ đang gõ kiểu dấu chấm");
   assert.ok(html.includes('id="sheets-opt-interleave-fake"'), "Phải có tùy chọn xen kẽ dữ liệu giả ngẫu nhiên");
   assert.ok(html.includes('id="sheets-opt-hide-upcoming"'), "Phải có tùy chọn ngụy trang câu chưa tới");
   assert.ok(html.includes('id="sheets-opt-mask-labels"'), "Phải có tùy chọn ẩn từ khóa nhạy cảm");
@@ -188,6 +203,8 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(css.includes(".gs-style-popover"), "CSS phải định nghĩa .gs-style-popover");
   assert.ok(css.includes(".gs-dark-grid"), "CSS phải hỗ trợ chế độ nền tối dịu .gs-dark-grid");
   assert.ok(css.includes(".gs-muted-badges"), "CSS phải hỗ trợ hạ màu nhãn .gs-muted-badges");
+  assert.ok(css.includes(".gs-col-input-cell"), "CSS phải định nghĩa kiểu riêng cho cột gõ .gs-col-input-cell");
+  assert.ok(css.includes(".gs-mask-typing"), "CSS phải hỗ trợ che ký tự đang gõ .gs-mask-typing");
 
   assert.ok(ui.includes("SheetsStealthController"), "ui.js phải import và khởi tạo SheetsStealthController");
   assert.ok(ui.includes("quiz-setup-sheets-stealth"), "ui.js phải đọc và lưu tùy chọn quiz-setup-sheets-stealth");
@@ -562,6 +579,122 @@ test("Xen kẽ ngẫu nhiên data fake không để 2 câu hỏi dính liền nh
   input.dispatch("keydown", { key: "Enter" });
   assert.equal(completedReport?.accuracy, 100);
   assert.equal(mockSession.completed, true);
+
+  controller.deactivate();
+});
+
+test("Điều khiển riêng cột gõ (Cột C): chỉnh màu, độ mờ, blur, che dấu chấm, chặn lộ fx và ẩn chữ Nhật sau khi gõ", () => {
+  const doc = createMockDocument();
+  const questions = [
+    {
+      vocab: { id: "v1", japanese: "としょかん", romaji: "toshokan", meaning: "Thư viện", projectName: "Từ vựng bài 4" },
+      mode: "meaning_to_japanese",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatActive: false
+    },
+    {
+      vocab: { id: "v2", japanese: "いま", romaji: "ima", meaning: "Bây giờ", projectName: "Từ vựng bài 4" },
+      mode: "meaning_to_japanese",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatActive: false
+    }
+  ];
+  const mockSession = {
+    questions,
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[this.currentIndex] || null; },
+    nextQuestion() {
+      if (this.currentIndex < this.questions.length - 1) {
+        this.currentIndex += 1;
+        return true;
+      }
+      return false;
+    },
+    submitAnswer(val) {
+      const q = this.getCurrentQuestion();
+      q.userAnswers.push(val);
+      q.answerState = "correct";
+      q.timeSpent = 1.2;
+      return { status: "correct", isCorrect: true, correctAnswer: q.vocab.japanese };
+    },
+    canPracticeRepeatCurrentQuestion: () => false,
+    complete() {
+      this.completed = true;
+      return { totalQuestions: 2, correctCount: 2, correctRetryCount: 0, wrongCount: 0, accuracy: 100, averageTime: 1.2 };
+    }
+  };
+
+  const controller = new SheetsStealthController({ document: doc, randomSeed: 321 });
+  controller.activate(mockSession);
+
+  const shell = doc.byId.get("sheets-stealth-shell");
+  const inputOp = doc.byId.get("sheets-opt-input-opacity");
+  const inputBlur = doc.byId.get("sheets-opt-input-blur");
+  const inputSize = doc.byId.get("sheets-opt-input-size");
+  const inputColor = doc.byId.get("sheets-opt-input-color");
+  const inputBg = doc.byId.get("sheets-opt-input-bg");
+  const maskTyping = doc.byId.get("sheets-opt-mask-typing");
+  const maskAnswered = doc.byId.get("sheets-opt-mask-answered-c");
+
+  // Chỉnh riêng cột C: mờ 20%, nhòe 2px, cỡ chữ 9.5px, màu xám siêu nhạt, nền xám kín
+  inputOp.value = "20";
+  inputOp.dispatch("input", { target: inputOp });
+  inputBlur.value = "2";
+  inputBlur.dispatch("input", { target: inputBlur });
+  inputSize.value = "9.5";
+  inputSize.dispatch("input", { target: inputSize });
+  inputColor.value = "#dadde2";
+  inputColor.dispatch("input", { target: inputColor });
+  inputBg.value = "#eceff3";
+  inputBg.dispatch("input", { target: inputBg });
+
+  assert.equal(shell.style.getPropertyValue("--gs-input-opacity"), "0.20");
+  assert.equal(shell.style.getPropertyValue("--gs-input-blur"), "2px");
+  assert.equal(shell.style.getPropertyValue("--gs-input-font-size"), "9.5px");
+  assert.equal(shell.style.getPropertyValue("--gs-input-text-color"), "#dadde2");
+  assert.equal(shell.style.getPropertyValue("--gs-input-bg"), "#eceff3");
+  // Toàn bảng vẫn giữ độ mờ 100% độc lập với cột C
+  assert.equal(shell.style.getPropertyValue("--gs-table-opacity"), "1.00");
+
+  // Khi cột C đang làm mờ/nhòe, gõ chữ Nhật KHÔNG được phát trực tiếp lên thanh fx
+  const activeInput = doc.byId.get("sheets-active-cell-input");
+  const fxBeforeTyping = doc.byId.get("sheets-formula-display").textContent;
+  activeInput.value = "としょかん";
+  activeInput.dispatch("input", { target: activeInput });
+  assert.equal(
+    doc.byId.get("sheets-formula-display").textContent,
+    fxBeforeTyping,
+    "Khi cột gõ đang làm mờ/nhòe không được echo chữ Nhật trực tiếp lên thanh fx"
+  );
+
+  // Bật che dấu chấm ••••
+  maskTyping.checked = true;
+  maskTyping.dispatch("change", { target: maskTyping });
+  assert.equal(shell.classList.contains("gs-mask-typing"), true);
+
+  // Nộp đáp án câu 1 -> mặc định maskAnsweredColC = true nên chữ 'としょかん' không nằm lộ ở cột C mà biến thành số liệu ERP
+  activeInput.dispatch("keydown", { key: "Enter" });
+  const answeredRowHtml = doc.byId.get("sheets-tbody").children
+    .filter(tr => tr.className === "gs-study-row gs-study-inactive")
+    .map(tr => tr.innerHTML)
+    .join("\n");
+  assert.equal(answeredRowHtml.includes('class="gs-col-input-val"'), false, "Khi bật đổi số ERP không hiển thị chữ Nhật trực tiếp ở ô cột C");
+  assert.ok(answeredRowHtml.includes("Đã nhập: としょかん"), "Vẫn giữ đáp án đã gõ trong tooltip khi rê chuột");
+
+  // Tắt maskAnsweredColC -> hiện chữ Nhật đã gõ bên trong .gs-col-input-cell để áp màu/mờ/blur riêng của cột C
+  maskAnswered.checked = false;
+  maskAnswered.dispatch("change", { target: maskAnswered });
+  const unmaskedRowHtml = doc.byId.get("sheets-tbody").children
+    .filter(tr => tr.className === "gs-study-row gs-study-inactive")
+    .map(tr => tr.innerHTML)
+    .join("\n");
+  assert.ok(unmaskedRowHtml.includes('class="gs-col-input-cell"'), "Ô cột C phải mang class .gs-col-input-cell");
+  assert.ok(unmaskedRowHtml.includes('<span class="gs-col-input-val">としょかん</span>'), "Chữ Nhật đã gõ phải bọc trong .gs-col-input-val");
 
   controller.deactivate();
 });
