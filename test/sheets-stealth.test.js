@@ -7,11 +7,11 @@ import {
   BOSS_REPORT_ROWS,
   DEFAULT_STEALTH_STYLE,
   FAKE_DATA_STEP,
-  LEAD_FAKE_ROW_COUNT,
   SHEETS_FAVICON_DATA_URI,
   SHEETS_STEALTH_TITLE,
   STEALTH_STYLE_PRESETS,
   SheetsStealthController,
+  buildInterleavedRowPlan,
   disguiseProjectTag,
   generateFakeBusinessRows,
   isDarkHexColor,
@@ -126,10 +126,12 @@ function createMockDocument() {
     "sheets-opt-text-color",
     "sheets-opt-bg-color",
     "sheets-opt-outline-color",
+    "sheets-opt-interleave-fake",
+    "sheets-opt-hide-upcoming",
     "sheets-opt-mask-labels",
-    "sheets-opt-lead-fake",
     "sheets-opt-dim-inactive",
     "sheets-opt-muted-badges",
+    "sheets-summary-row",
     "sheets-active-cell-input"
   ];
   ids.forEach(id => byId.set(id, createMockElement(id.includes("input") || id.startsWith("sheets-opt-") ? "input" : "div", id)));
@@ -177,6 +179,8 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(html.includes('id="sheets-tb-style-btn"'), "Phải có nút Màu & Mờ trên thanh công cụ Google Sheets");
   assert.ok(html.includes('id="sheets-style-popover"'), "Phải có bảng tùy chỉnh #sheets-style-popover");
   assert.ok(html.includes('id="sheets-opt-study-opacity"'), "Phải có thanh trượt chỉnh độ mờ dòng học");
+  assert.ok(html.includes('id="sheets-opt-interleave-fake"'), "Phải có tùy chọn xen kẽ dữ liệu giả ngẫu nhiên");
+  assert.ok(html.includes('id="sheets-opt-hide-upcoming"'), "Phải có tùy chọn ngụy trang câu chưa tới");
   assert.ok(html.includes('id="sheets-opt-mask-labels"'), "Phải có tùy chọn ẩn từ khóa nhạy cảm");
 
   assert.ok(css.includes("body.sheets-stealth-active"), "CSS phải có trạng thái body.sheets-stealth-active");
@@ -308,19 +312,22 @@ test("Nút + Fake data sinh nhiều dòng dữ liệu giả đa dạng cho cả 
     getCurrentQuestion() { return this.questions[0]; }
   };
 
-  const controller = new SheetsStealthController({ document: doc });
+  const controller = new SheetsStealthController({ document: doc, randomSeed: 42 });
   controller.activate(mockSession);
 
   const fakeBtn = doc.byId.get("sheets-tb-fake-data-btn");
+  const initialFillerCount = doc.byId.get("sheets-tbody").children.filter(tr => tr.className === "gs-fake-filler-row").length;
+  assert.ok(initialFillerCount >= 5, "Mặc định xen kẽ phải tự sinh sẵn các dòng ERP giả xung quanh câu hỏi");
+
   fakeBtn.dispatch("click");
   assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP);
-  assert.equal(fakeBtn.textContent, `+ Fake data (${FAKE_DATA_STEP})`);
+  assert.equal(fakeBtn.textContent, `+ Dòng (${FAKE_DATA_STEP})`);
   const fillerCount1 = doc.byId.get("sheets-tbody").children.filter(tr => tr.className === "gs-fake-filler-row").length;
-  assert.equal(fillerCount1, FAKE_DATA_STEP, "Bảng ôn tập phải chèn đúng 25 dòng dữ liệu giả");
+  assert.equal(fillerCount1, initialFillerCount + FAKE_DATA_STEP, "Bấm + Dòng phải cộng thêm đúng 25 dòng dữ liệu giả");
 
   fakeBtn.dispatch("click");
   assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP * 2);
-  assert.equal(fakeBtn.textContent, `+ Fake data (${FAKE_DATA_STEP * 2})`);
+  assert.equal(fakeBtn.textContent, `+ Dòng (${FAKE_DATA_STEP * 2})`);
 
   // Chuyển sang Boss Mode -> số dòng báo cáo KPI tăng tương ứng và công thức SUM tự cập nhật
   controller.setBossMode(true);
@@ -331,7 +338,7 @@ test("Nút + Fake data sinh nhiều dòng dữ liệu giả đa dạng cho cả 
   // Shift+Click đặt lại về 0
   fakeBtn.dispatch("click", { shiftKey: true });
   assert.equal(controller.getExtraFakeRowCount(), 0);
-  assert.equal(fakeBtn.textContent, "+ Fake data");
+  assert.equal(fakeBtn.textContent, "+ Dòng");
 
   controller.deactivate();
 });
@@ -361,14 +368,14 @@ test("Tùy chỉnh màu sắc, độ mờ, blur, cỡ chữ và chống lộ ho�
     getCurrentQuestion() { return this.questions[0]; }
   };
 
-  const controller = new SheetsStealthController({ document: doc });
+  const controller = new SheetsStealthController({ document: doc, randomSeed: 77 });
   controller.activate(mockSession);
 
-  // Mở popover qua nút Màu & Mờ
+  // Mở popover qua nút Định dạng / Màu & Mờ
   doc.byId.get("sheets-tb-style-btn").dispatch("click");
   assert.equal(doc.byId.get("sheets-style-popover").hidden, false);
 
-  // Áp dụng preset Siêu kín -> giảm opacity, bật blur, ẩn nhãn lộ, chèn dòng giả lên đầu và tự thêm dòng fake nền
+  // Áp dụng preset Siêu kín -> giảm opacity, bật blur, ẩn nhãn lộ, xen kẽ dòng giả và tự thêm dòng fake nền
   controller.applyStealthPreset("ultra");
   const shell = doc.byId.get("sheets-stealth-shell");
   assert.equal(shell.style.getPropertyValue("--gs-study-opacity"), "0.32");
@@ -378,16 +385,16 @@ test("Tùy chỉnh màu sắc, độ mờ, blur, cỡ chữ và chống lộ ho�
   assert.equal(shell.classList.contains("gs-muted-badges"), true);
   assert.equal(controller.getExtraFakeRowCount(), FAKE_DATA_STEP, "Preset kín tự bổ sung dòng giả nếu đang ở 0");
 
-  // Kiểm tra dòng giả ở đầu bảng và ẩn từ khóa nhạy cảm (JP, Từ vựng, Fake data)
+  // Kiểm tra ẩn từ khóa nhạy cảm (JP, Từ vựng, Fake data) và dòng đầu là ERP giả
   const tbodyRows = doc.byId.get("sheets-tbody").children;
-  const leadCount = tbodyRows.filter(tr => tr.className === "gs-fake-lead-row").length;
-  assert.equal(leadCount, LEAD_FAKE_ROW_COUNT, "Phải chèn đúng 6 dòng ERP giả lên đầu bảng");
-  assert.equal(doc.byId.get("sheets-name-box-cell").textContent, `C${LEAD_FAKE_ROW_COUNT + 2}`);
+  assert.equal(tbodyRows[1].className, "gs-fake-filler-row", "Dòng đầu ngay dưới tiêu đề phải là dữ liệu ERP giả");
+  const activeCoord = doc.byId.get("sheets-name-box-cell").textContent;
+  assert.ok(parseInt(activeCoord.slice(1), 10) >= 4, "Dòng đang nhập phải nằm xen kẽ sau ít nhất 2 dòng ERP giả");
 
   const fullTableHtml = tbodyRows.map(tr => tr.innerHTML).join("\n");
   assert.equal(fullTableHtml.includes("Giá trị nhập (JP)"), false, "Không được lộ nhãn (JP) khi bật ẩn chữ lộ");
   assert.equal(fullTableHtml.includes("Từ vựng bài 4"), false, "Không được lộ tên 'Từ vựng bài 4' khi bật ẩn chữ lộ");
-  assert.ok(fullTableHtml.includes("KH-04"), "Tên nhóm phải được ngụy trang thành mã KH-04");
+  assert.equal(fullTableHtml.includes("TASK-01"), false, "Không được lộ mã TASK-01 khi xen kẽ ngụy trang");
   assert.equal(doc.byId.get("sheets-tb-fake-data-btn").textContent, `+ Dòng (${FAKE_DATA_STEP})`);
   assert.equal(doc.byId.get("sheets-tb-style-btn").textContent, "Định dạng ▾");
 
@@ -416,6 +423,145 @@ test("Tùy chỉnh màu sắc, độ mờ, blur, cỡ chữ và chống lộ ho�
   controller.applyStealthPreset("default");
   assert.equal(shell.classList.contains("gs-dark-grid"), false);
   assert.equal(shell.style.getPropertyValue("--gs-study-opacity"), "1.00");
+
+  controller.deactivate();
+});
+
+test("Xen kẽ ngẫu nhiên data fake không để 2 câu hỏi dính liền nhau, ẩn câu chưa tới và nhấn Tab nhảy tới ngay vị trí tiếp theo", () => {
+  // 1. Kiểm tra thuật toán xen kẽ trên 32 câu hỏi (như ảnh thực tế)
+  const plan32 = buildInterleavedRowPlan(32, 25, { interleave: true, seed: 2026 });
+  const qSlots = plan32.filter(s => s.type === "question");
+  const fakeSlots = plan32.filter(s => s.type === "fake");
+  assert.equal(qSlots.length, 32);
+  assert.ok(fakeSlots.length >= 60, "Phải có đủ dòng ERP giả xen giữa và bao quanh 32 câu");
+  assert.ok(qSlots[0].sheetRowNum >= 4, "Câu đầu tiên không được dính ở dòng 2");
+  for (let i = 1; i < qSlots.length; i++) {
+    assert.ok(
+      qSlots[i].sheetRowNum - qSlots[i - 1].sheetRowNum >= 2,
+      `Câu ${i} và ${i + 1} không được nằm kề nhau (${qSlots[i - 1].sheetRowNum} vs ${qSlots[i].sheetRowNum})`
+    );
+  }
+  const codeNumbers = plan32.map(s => parseInt(s.rowCode.split("-")[1], 10));
+  for (let i = 1; i < codeNumbers.length; i++) {
+    assert.equal(codeNumbers[i], codeNumbers[i - 1] + 1, "Mã dòng PRJ/FIN/OPS phải đánh số tăng liên tục không đứt đoạn");
+  }
+
+  // 2. Kiểm tra trên SheetsStealthController: ngụy trang mặc định + Tab / Shift+Tab / Click / F4 + hoàn thành vòng tròn
+  const doc = createMockDocument();
+  const spoken = [];
+  let completedReport = null;
+  const questions = [
+    {
+      vocab: { id: "v1", japanese: "としょかん", romaji: "toshokan", meaning: "Thư viện", projectName: "Từ vựng bài 4" },
+      mode: "meaning_to_romaji",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatActive: false
+    },
+    {
+      vocab: { id: "v2", japanese: "エレベーター", romaji: "erebe-ta-", meaning: "Thang máy", projectName: "Từ vựng bài 3" },
+      mode: "audio_to_meaning",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatActive: false
+    },
+    {
+      vocab: { id: "v3", japanese: "コーヒー", romaji: "ko-hi-", meaning: "Cafe", projectName: "Từ vựng bài 2" },
+      mode: "meaning_to_romaji",
+      answerState: "unanswered",
+      userAnswers: [],
+      timeSpent: 0,
+      practiceRepeatActive: false
+    }
+  ];
+
+  const mockSession = {
+    questions,
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[this.currentIndex] || null; },
+    jumpToQuestion(idx) {
+      this.currentIndex = idx;
+      return true;
+    },
+    nextQuestion() {
+      if (this.currentIndex < this.questions.length - 1) {
+        this.currentIndex += 1;
+        return true;
+      }
+      return false;
+    },
+    submitAnswer(val) {
+      const q = this.getCurrentQuestion();
+      q.userAnswers.push(val);
+      q.answerState = "correct";
+      q.timeSpent = 1.5;
+      return { status: "correct", isCorrect: true, correctAnswer: val };
+    },
+    canPracticeRepeatCurrentQuestion: () => false,
+    complete() {
+      this.completed = true;
+      return { totalQuestions: 3, correctCount: 3, correctRetryCount: 0, wrongCount: 0, accuracy: 100, averageTime: 1.5 };
+    }
+  };
+
+  const controller = new SheetsStealthController({
+    document: doc,
+    randomSeed: 999,
+    speakJapanese: text => spoken.push(text),
+    onCompleteSession: r => { completedReport = r; }
+  });
+  controller.activate(mockSession);
+
+  // Ngay khi mở mặc định: 2 câu chưa tới (Q1, Q2) phải được ngụy trang thành dòng ERP (.gs-study-disguised)
+  const initialRows = doc.byId.get("sheets-tbody").children;
+  const disguisedInit = initialRows.filter(tr => tr.className === "gs-study-disguised");
+  assert.equal(disguisedInit.length, 2, "2 câu hỏi chưa làm phải được ngụy trang thành dòng ERP");
+  const initialHtml = initialRows.map(tr => tr.innerHTML).join("\n");
+  assert.equal(initialHtml.includes("Từ vựng bài"), false, "Mặc định không được lộ chữ 'Từ vựng bài'");
+  assert.equal(initialHtml.includes("[AUDIO"), false, "Mặc định không được lộ nhãn [AUDIO");
+  assert.equal(initialHtml.includes("Chờ nhập"), false, "Mặc định không được lộ nhãn 'Chờ nhập'");
+  const rowNumQ0 = doc.byId.get("sheets-name-box-cell").textContent;
+
+  // Ấn Tab khi ô trống -> nhảy ngay tới câu tiếp theo (Q1) ở vị trí xen kẽ khác
+  const input = doc.byId.get("sheets-active-cell-input");
+  input.value = "";
+  input.dispatch("keydown", { key: "Tab" });
+  assert.equal(mockSession.currentIndex, 1, "Nhấn Tab trên ô trống phải nhảy ngay sang câu chưa làm kế tiếp");
+  const rowNumQ1 = doc.byId.get("sheets-name-box-cell").textContent;
+  assert.notEqual(rowNumQ1, rowNumQ0, "Tọa độ ô đang chọn phải đổi sang dòng xen kẽ của câu 2");
+
+  // Ấn F4 phát âm câu hiện tại (thay cho Tab)
+  input.dispatch("keydown", { key: "F4" });
+  assert.equal(spoken.length, 1);
+  assert.equal(spoken[0], "エレベーター");
+
+  // Ấn Shift+Tab -> lùi ngay lại câu trước (Q0)
+  input.dispatch("keydown", { key: "Tab", shiftKey: true });
+  assert.equal(mockSession.currentIndex, 0, "Nhấn Shift+Tab phải lùi về câu chưa làm trước đó");
+
+  // Click thẳng vào dòng câu 3 đang ngụy trang -> nhảy thẳng tới câu 3 (Q2)
+  const disguisedQ2 = doc.byId.get("sheets-tbody").children.find(tr => tr.getAttribute("data-sheets-jump-idx") === "2");
+  assert.ok(disguisedQ2, "Phải tìm thấy dòng ngụy trang của câu 3");
+  disguisedQ2.dispatch("click");
+  assert.equal(mockSession.currentIndex, 2, "Click vào dòng câu chưa tới phải nhảy thẳng tới câu đó");
+
+  // Nhập đáp án câu 3 và bấm Tab -> nộp bài và tự vòng lại câu chưa làm đầu tiên (Q0)
+  input.value = "ko-hi-";
+  input.dispatch("keydown", { key: "Tab" });
+  assert.equal(questions[2].answerState, "correct");
+  assert.equal(mockSession.currentIndex, 0, "Trả lời xong câu cuối phải tự vòng về câu Q0 đã bỏ qua");
+
+  // Trả lời nốt Q0 và Q1 -> hoàn tất phiên học
+  input.value = "toshokan";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(mockSession.currentIndex, 1);
+  input.value = "Thang máy";
+  input.dispatch("keydown", { key: "Enter" });
+  assert.equal(completedReport?.accuracy, 100);
+  assert.equal(mockSession.completed, true);
 
   controller.deactivate();
 });

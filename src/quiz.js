@@ -1402,6 +1402,16 @@ export class QuizSession {
     return false;
   }
 
+  // Nhảy trực tiếp tới một câu hỏi bất kỳ (dùng khi bấm Tab nhảy qua các dòng xen kẽ)
+  jumpToQuestion(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.questions.length) {
+      return false;
+    }
+    this.currentIndex = index;
+    this.startQuestionTimer();
+    return true;
+  }
+
   // Lấy kết quả toàn bộ session để làm báo cáo
   complete() {
     if (this.completed) return null;

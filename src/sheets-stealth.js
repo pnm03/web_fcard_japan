@@ -19,7 +19,8 @@ export const FAKE_DATA_STEP = 25;
 export const MAX_FAKE_ROWS = 200;
 export const LEAD_FAKE_ROW_COUNT = 6;
 const FAKE_ROWS_STORAGE_KEY = "nihongo_sheets_fake_row_count";
-const STEALTH_STYLE_STORAGE_KEY = "nihongo_sheets_stealth_style_v1";
+const STEALTH_STYLE_STORAGE_KEY_V1 = "nihongo_sheets_stealth_style_v1";
+const STEALTH_STYLE_STORAGE_KEY = "nihongo_sheets_stealth_style_v2";
 
 export const DEFAULT_STEALTH_STYLE = Object.freeze({
   preset: "default",
@@ -30,8 +31,9 @@ export const DEFAULT_STEALTH_STYLE = Object.freeze({
   studyTextColor: "#1f1f1f",
   gridBgColor: "#ffffff",
   activeOutlineColor: "#1a73e8",
-  maskLabels: false,
-  leadFakeRows: false,
+  interleaveFake: true,
+  hideUpcoming: true,
+  maskLabels: true,
   dimInactive: false,
   mutedBadges: false
 });
@@ -47,8 +49,9 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#6b7280",
     gridBgColor: "#f8f9fa",
     activeOutlineColor: "#9aa0a6",
+    interleaveFake: true,
+    hideUpcoming: true,
     maskLabels: true,
-    leadFakeRows: true,
     dimInactive: false,
     mutedBadges: true
   }),
@@ -61,8 +64,9 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#9aa0a6",
     gridBgColor: "#eff1f3",
     activeOutlineColor: "#d2d6dc",
+    interleaveFake: true,
+    hideUpcoming: true,
     maskLabels: true,
-    leadFakeRows: true,
     dimInactive: true,
     mutedBadges: true
   }),
@@ -75,8 +79,9 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     studyTextColor: "#9aa0a6",
     gridBgColor: "#1e1f22",
     activeOutlineColor: "#5f6368",
+    interleaveFake: true,
+    hideUpcoming: true,
     maskLabels: true,
-    leadFakeRows: true,
     dimInactive: false,
     mutedBadges: true
   })
@@ -116,8 +121,9 @@ export function normalizeStealthStyle(raw = {}) {
     studyTextColor: normalizeHexColor(src.studyTextColor, DEFAULT_STEALTH_STYLE.studyTextColor),
     gridBgColor: normalizeHexColor(src.gridBgColor, DEFAULT_STEALTH_STYLE.gridBgColor),
     activeOutlineColor: normalizeHexColor(src.activeOutlineColor, DEFAULT_STEALTH_STYLE.activeOutlineColor),
-    maskLabels: Boolean(src.maskLabels),
-    leadFakeRows: Boolean(src.leadFakeRows),
+    interleaveFake: src.interleaveFake === undefined ? DEFAULT_STEALTH_STYLE.interleaveFake : Boolean(src.interleaveFake),
+    hideUpcoming: src.hideUpcoming === undefined ? DEFAULT_STEALTH_STYLE.hideUpcoming : Boolean(src.hideUpcoming),
+    maskLabels: src.maskLabels === undefined ? DEFAULT_STEALTH_STYLE.maskLabels : Boolean(src.maskLabels),
     dimInactive: Boolean(src.dimInactive),
     mutedBadges: Boolean(src.mutedBadges)
   };
@@ -194,7 +200,9 @@ function formatVnd(amount) {
 }
 
 export function generateFakeBusinessRows(count = 10, offset = 0) {
-  const safeCount = Math.max(0, Math.min(MAX_FAKE_ROWS + BOSS_REPORT_ROWS.length, Math.trunc(Number(count) || 0)));
+  const safeCount = Math.max(0, Math.min(1200, Math.trunc(Number(count) || 0)));
+  const batchSuffixes = ["", " (Đợt 2)", " - Khối vận hành", " (T12)", " - Chi nhánh HCM"];
+  const comboCycle = FAKE_ACTIONS.length * FAKE_DOMAINS.length;
   const rows = [];
   for (let i = 0; i < safeCount; i++) {
     const seq = offset + i;
@@ -207,8 +215,9 @@ export function generateFakeBusinessRows(count = 10, offset = 0) {
     const codeNum = 211 + extraIdx;
     const action = FAKE_ACTIONS[(extraIdx * 5 + 1) % FAKE_ACTIONS.length];
     const domain = FAKE_DOMAINS[(extraIdx * 3 + Math.floor(extraIdx / FAKE_ACTIONS.length)) % FAKE_DOMAINS.length];
+    const batchSuffix = batchSuffixes[Math.floor(extraIdx / comboCycle) % batchSuffixes.length];
     const statusObj = FAKE_STATUSES[(extraIdx * 3 + 2) % FAKE_STATUSES.length];
-    const day = 4 + ((extraIdx * 7) % 20);
+    const day = 4 + ((extraIdx * 7) % 25);
     const dateStr = `${String(day).padStart(2, "0")}/12`;
 
     const kind = extraIdx % 5;
@@ -228,7 +237,7 @@ export function generateFakeBusinessRows(count = 10, offset = 0) {
 
     rows.push({
       a: `${prefix}-${codeNum}`,
-      b: `${action} ${domain}`,
+      b: `${action} ${domain}${batchSuffix}`,
       c,
       amount,
       d: statusObj.d,
@@ -238,6 +247,99 @@ export function generateFakeBusinessRows(count = 10, offset = 0) {
     });
   }
   return rows;
+}
+
+function createSeededRandom(seed = 1) {
+  let a = (Math.trunc(Number(seed)) || 1) >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function formatUnifiedRowCode(slotIdx) {
+  const prefix = FAKE_PREFIXES[slotIdx % FAKE_PREFIXES.length];
+  return `${prefix}-${201 + slotIdx}`;
+}
+
+export function buildInterleavedRowPlan(questionCount = 0, extraFakeRowCount = 0, options = {}) {
+  const qCount = Math.max(0, Math.trunc(Number(questionCount) || 0));
+  const extraFake = Math.max(0, Math.trunc(Number(extraFakeRowCount) || 0));
+  const interleave = options.interleave !== false;
+
+  if (!interleave || qCount === 0) {
+    const plan = [];
+    for (let i = 0; i < qCount; i++) {
+      plan.push({
+        type: "question",
+        questionIndex: i,
+        disguiseFakeIndex: extraFake + i,
+        sheetRowNum: i + 2,
+        rowCode: formatUnifiedRowCode(i)
+      });
+    }
+    for (let f = 0; f < extraFake; f++) {
+      const slotIdx = qCount + f;
+      plan.push({
+        type: "fake",
+        fakeIndex: f,
+        sheetRowNum: slotIdx + 2,
+        rowCode: formatUnifiedRowCode(slotIdx)
+      });
+    }
+    return plan;
+  }
+
+  const rand = createSeededRandom(options.seed || 1);
+  const randInt = (min, max) => min + Math.floor(rand() * (max - min + 1));
+
+  const buckets = new Array(qCount + 1).fill(0);
+  // 2..5 dòng ERP giả ở đầu bảng
+  buckets[0] = randInt(2, 5);
+  // 1..4 dòng ERP giả xen kẽ ngẫu nhiên giữa mọi cặp câu hỏi (tối đa 3 nếu bộ câu dài để giữ gọn)
+  const maxInnerGap = qCount > 24 ? 3 : 4;
+  for (let i = 1; i < qCount; i++) {
+    buckets[i] = randInt(1, maxInnerGap);
+  }
+  // 3..6 dòng ERP giả ở cuối bảng
+  buckets[qCount] = randInt(3, 6);
+
+  // Phân bổ thêm các dòng từ nút "+ Dòng / + Fake data" rải đều vào các khoảng xen kẽ
+  for (let e = 0; e < extraFake; e++) {
+    const targetBucket = randInt(0, qCount);
+    buckets[targetBucket] += 1;
+  }
+
+  const totalVisibleFake = buckets.reduce((sum, n) => sum + n, 0);
+  const plan = [];
+  let nextFakeIdx = 0;
+
+  for (let b = 0; b <= qCount; b++) {
+    for (let k = 0; k < buckets[b]; k++) {
+      const slotIdx = plan.length;
+      plan.push({
+        type: "fake",
+        fakeIndex: nextFakeIdx++,
+        sheetRowNum: slotIdx + 2,
+        rowCode: formatUnifiedRowCode(slotIdx)
+      });
+    }
+    if (b < qCount) {
+      const slotIdx = plan.length;
+      plan.push({
+        type: "question",
+        questionIndex: b,
+        disguiseFakeIndex: totalVisibleFake + b,
+        sheetRowNum: slotIdx + 2,
+        rowCode: formatUnifiedRowCode(slotIdx)
+      });
+    }
+  }
+
+  return plan;
 }
 
 function escapeSheetsHtml(str) {
@@ -292,11 +394,18 @@ export class SheetsStealthController {
     this.stylePopoverOpen = false;
     this.extraFakeRowCount = this.loadSavedFakeRowCount();
     this.stealthStyle = this.loadSavedStealthStyle();
+    this.customSeed = Number.isInteger(options.randomSeed) ? options.randomSeed : null;
+    this.layoutSeed = this.customSeed || 1;
+    this.cachedRowPlanKey = "";
+    this.cachedRowPlan = [];
     this.session = null;
     this.completedReport = null;
     this.lastEscAt = 0;
     this.imeController = null;
     this.activeImeMode = "raw";
+    this.activeInputEl = null;
+    this.activeInputOnInput = null;
+    this.activeInputOnKeyDown = null;
     this.lastFxText = "";
     this.lastFxTone = "";
     this.savedTitle = "";
@@ -326,9 +435,19 @@ export class SheetsStealthController {
   loadSavedStealthStyle() {
     try {
       const storage = this.window?.localStorage || (typeof localStorage !== "undefined" ? localStorage : null);
-      const raw = storage?.getItem(STEALTH_STYLE_STORAGE_KEY);
-      if (raw) {
-        return normalizeStealthStyle(JSON.parse(raw));
+      const rawV2 = storage?.getItem(STEALTH_STYLE_STORAGE_KEY);
+      if (rawV2) {
+        return normalizeStealthStyle(JSON.parse(rawV2));
+      }
+      const rawV1 = storage?.getItem(STEALTH_STYLE_STORAGE_KEY_V1);
+      if (rawV1) {
+        const parsedV1 = JSON.parse(rawV1);
+        return normalizeStealthStyle({
+          ...parsedV1,
+          interleaveFake: true,
+          hideUpcoming: true,
+          maskLabels: true
+        });
       }
     } catch {}
     return { ...DEFAULT_STEALTH_STYLE };
@@ -352,8 +471,9 @@ export class SheetsStealthController {
       s.studyTextColor !== d.studyTextColor ||
       s.gridBgColor !== d.gridBgColor ||
       s.activeOutlineColor !== d.activeOutlineColor ||
+      s.interleaveFake !== d.interleaveFake ||
+      s.hideUpcoming !== d.hideUpcoming ||
       s.maskLabels !== d.maskLabels ||
-      s.leadFakeRows !== d.leadFakeRows ||
       s.dimInactive !== d.dimInactive ||
       s.mutedBadges !== d.mutedBadges
     );
@@ -422,8 +542,9 @@ export class SheetsStealthController {
     setVal("sheets-opt-bg-color", s.gridBgColor);
     setVal("sheets-opt-outline-color", s.activeOutlineColor);
 
+    setChecked("sheets-opt-interleave-fake", s.interleaveFake);
+    setChecked("sheets-opt-hide-upcoming", s.hideUpcoming);
     setChecked("sheets-opt-mask-labels", s.maskLabels);
-    setChecked("sheets-opt-lead-fake", s.leadFakeRows);
     setChecked("sheets-opt-dim-inactive", s.dimInactive);
     setChecked("sheets-opt-muted-badges", s.mutedBadges);
 
@@ -482,7 +603,8 @@ export class SheetsStealthController {
     });
     const needsRender =
       prev.maskLabels !== next.maskLabels ||
-      prev.leadFakeRows !== next.leadFakeRows;
+      prev.interleaveFake !== next.interleaveFake ||
+      prev.hideUpcoming !== next.hideUpcoming;
 
     this.stealthStyle = next;
     this.saveStealthStyle();
@@ -509,7 +631,7 @@ export class SheetsStealthController {
     const preset = STEALTH_STYLE_PRESETS[presetName];
     if (!preset) return this.getStealthStyle();
 
-    if (preset.leadFakeRows && this.extraFakeRowCount === 0) {
+    if (presetName !== "default" && this.extraFakeRowCount === 0) {
       this.extraFakeRowCount = FAKE_DATA_STEP;
       this.saveFakeRowCount();
     }
@@ -522,7 +644,8 @@ export class SheetsStealthController {
     if (this.active) {
       const needsRender =
         prev.maskLabels !== this.stealthStyle.maskLabels ||
-        prev.leadFakeRows !== this.stealthStyle.leadFakeRows ||
+        prev.interleaveFake !== this.stealthStyle.interleaveFake ||
+        prev.hideUpcoming !== this.stealthStyle.hideUpcoming ||
         this.extraFakeRowCount > 0;
       if (needsRender) {
         if (this.lastFxText.startsWith("=VLOOKUP(")) {
@@ -654,11 +777,14 @@ export class SheetsStealthController {
     bindInput("sheets-opt-outline-color", "input", e => {
       this.updateStealthStyle({ activeOutlineColor: e?.target?.value });
     });
+    bindInput("sheets-opt-interleave-fake", "change", e => {
+      this.updateStealthStyle({ interleaveFake: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-hide-upcoming", "change", e => {
+      this.updateStealthStyle({ hideUpcoming: Boolean(e?.target?.checked) });
+    });
     bindInput("sheets-opt-mask-labels", "change", e => {
       this.updateStealthStyle({ maskLabels: Boolean(e?.target?.checked) });
-    });
-    bindInput("sheets-opt-lead-fake", "change", e => {
-      this.updateStealthStyle({ leadFakeRows: Boolean(e?.target?.checked) });
     });
     bindInput("sheets-opt-dim-inactive", "change", e => {
       this.updateStealthStyle({ dimInactive: Boolean(e?.target?.checked) });
@@ -749,6 +875,9 @@ export class SheetsStealthController {
     this.completedReport = null;
     this.lastFxText = "";
     this.lastFxTone = "";
+    this.layoutSeed = this.customSeed ?? (Math.floor(Math.random() * 1000000000) + 1);
+    this.cachedRowPlanKey = "";
+    this.cachedRowPlan = [];
 
     this.applyDisguisedDocumentMeta();
     this.document.body.classList.add("sheets-stealth-active");
@@ -811,6 +940,97 @@ export class SheetsStealthController {
     }
   }
 
+  getRowPlan(questionCount) {
+    const interleave = Boolean(this.stealthStyle.interleaveFake);
+    const key = `${questionCount}:${this.extraFakeRowCount}:${interleave ? 1 : 0}:${this.layoutSeed}`;
+    if (this.cachedRowPlanKey !== key) {
+      this.cachedRowPlan = buildInterleavedRowPlan(questionCount, this.extraFakeRowCount, {
+        interleave,
+        seed: this.layoutSeed
+      });
+      this.cachedRowPlanKey = key;
+    }
+    return this.cachedRowPlan;
+  }
+
+  findNextUnansweredIndex(fromIndex, direction = 1) {
+    const questions = this.session?.questions || [];
+    const len = questions.length;
+    if (len === 0) return -1;
+    const stepDir = direction < 0 ? -1 : 1;
+    for (let step = 1; step <= len; step++) {
+      const idx = ((fromIndex + step * stepDir) % len + len) % len;
+      if (questions[idx]?.answerState === "unanswered") {
+        return idx;
+      }
+    }
+    return -1;
+  }
+
+  focusActiveStudyCell() {
+    if (!this.active || this.bossMode || !this.document) return false;
+    const activeRowEl = this.document.getElementById("sheets-active-row");
+    if (activeRowEl && typeof activeRowEl.scrollIntoView === "function") {
+      try {
+        activeRowEl.scrollIntoView({ block: "center", behavior: "auto" });
+      } catch {}
+    }
+    const inputEl = this.document.getElementById("sheets-active-cell-input");
+    if (inputEl && typeof inputEl.focus === "function") {
+      try {
+        inputEl.focus({ preventScroll: true });
+      } catch {
+        inputEl.focus();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  jumpToStudyQuestion(targetIdx) {
+    if (!this.active || this.bossMode || !this.session || this.completedReport) return false;
+    const questions = this.session.questions || [];
+    if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= questions.length) return false;
+    const currentQ = this.session.getCurrentQuestion?.();
+    if (currentQ?.practiceRepeatActive) {
+      this.focusActiveStudyCell();
+      return false;
+    }
+    if (questions[targetIdx]?.answerState !== "unanswered") {
+      return false;
+    }
+    if (typeof this.session.jumpToQuestion === "function") {
+      this.session.jumpToQuestion(targetIdx);
+    } else {
+      this.session.currentIndex = targetIdx;
+      if (typeof this.session.startQuestionTimer === "function") {
+        this.session.startQuestionTimer();
+      }
+    }
+    if (this.lastFxText.startsWith("=VLOOKUP(") || !this.lastFxText) {
+      this.lastFxText = "";
+    }
+    this.render();
+    return true;
+  }
+
+  jumpToNextStudyQuestion(direction = 1) {
+    if (!this.active || this.bossMode || !this.session || this.completedReport) return false;
+    const currentQ = this.session.getCurrentQuestion?.();
+    if (currentQ?.practiceRepeatActive) {
+      this.focusActiveStudyCell();
+      return false;
+    }
+    const currentIdx = this.session.currentIndex ?? 0;
+    const nextIdx = this.findNextUnansweredIndex(currentIdx, direction);
+    if (nextIdx === -1) return false;
+    if (nextIdx === currentIdx) {
+      this.focusActiveStudyCell();
+      return true;
+    }
+    return this.jumpToStudyQuestion(nextIdx);
+  }
+
   handleGlobalKeyDown(event) {
     if (!this.active) return;
     if (event.key === "Escape") {
@@ -826,10 +1046,39 @@ export class SheetsStealthController {
       } else {
         this.lastEscAt = now;
       }
+      return;
+    }
+
+    if (event.key === "Tab" && !this.bossMode && !this.stylePopoverOpen) {
+      if (event.target?.id === "sheets-active-cell-input") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.completedReport) {
+        const sumEl = this.document.getElementById("sheets-summary-row");
+        sumEl?.scrollIntoView?.({ block: "center", behavior: "auto" });
+        return;
+      }
+      const inputEl = this.document.getElementById("sheets-active-cell-input");
+      const activeEl = this.document.activeElement;
+      if (inputEl && activeEl && activeEl !== inputEl && !event.shiftKey) {
+        this.focusActiveStudyCell();
+      } else {
+        this.jumpToNextStudyQuestion(event.shiftKey ? -1 : 1);
+      }
+      return;
+    }
+
+    if (event.key === "F4" && !this.bossMode && !this.stylePopoverOpen && !this.completedReport) {
+      const q = this.session?.getCurrentQuestion?.();
+      if (q) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.speakJapanese(this.cleanToKanaOnly(q.vocab.japanese), true);
+      }
     }
   }
 
-  getQuestionPromptText(question) {
+  getQuestionPromptText(question, questionIdx = 0) {
     if (!question) return "";
     if (question.mode === "jp_to_meaning") {
       return this.cleanToKanaOnly(question.vocab.japanese);
@@ -841,7 +1090,10 @@ export class SheetsStealthController {
       if (question.promptRevealed || question.answerState !== "unanswered") {
         return this.cleanToKanaOnly(question.vocab.japanese);
       }
-      return `[AUDIO · ${question.vocab.projectName || "Nghe"}] (Tab để nghe)`;
+      if (this.stealthStyle.maskLabels) {
+        return `Hồ sơ âm thanh · ${disguiseProjectTag(question.vocab?.projectName, questionIdx)} (F4)`;
+      }
+      return `[AUDIO · ${question.vocab.projectName || "Nghe"}] (F4 để nghe)`;
     }
     return question.vocab.meaning || "";
   }
@@ -905,9 +1157,10 @@ export class SheetsStealthController {
     const masked = Boolean(this.stealthStyle.maskLabels);
     const densityBtn = this.document.getElementById("sheets-tb-density-btn");
     if (densityBtn) {
+      const normalLabel = this.stealthStyle.interleaveFake ? "Xen kẽ" : "Dạng bảng";
       densityBtn.textContent = masked
-        ? (this.singleRowMode ? "1 dòng" : "Dạng bảng")
-        : (this.singleRowMode ? "Hiển thị: 1 dòng" : "Hiển thị: Bảng");
+        ? (this.singleRowMode ? "1 dòng" : normalLabel)
+        : (this.singleRowMode ? "Hiển thị: 1 dòng" : (this.stealthStyle.interleaveFake ? "Hiển thị: Xen kẽ" : "Hiển thị: Bảng"));
       densityBtn.classList.toggle("is-active", this.singleRowMode);
     }
 
@@ -984,6 +1237,7 @@ export class SheetsStealthController {
     summaryEl.textContent = this.stealthStyle.maskLabels
       ? `Tổng mục: ${answered.length}/${questions.length} · ${pct}%`
       : `Đếm: ${answered.length}/${questions.length} · Đạt: ${pct}%`;
+    summaryEl.title = "Nhấn Tab để nhảy tới ô nhập tiếp theo · Shift+Tab để lùi · F4 để nghe âm thanh · Esc×2 để mở KPI";
   }
 
   renderBossGrid(tbody, nameBox) {
@@ -1072,21 +1326,22 @@ export class SheetsStealthController {
     const currentIdx = this.completedReport ? -1 : (this.session?.currentIndex ?? 0);
     const currentQuestion = currentIdx >= 0 ? questions[currentIdx] : null;
     const masked = Boolean(this.stealthStyle.maskLabels);
-    const leadFakeCount = this.stealthStyle.leadFakeRows ? LEAD_FAKE_ROW_COUNT : 0;
+    const interleave = Boolean(this.stealthStyle.interleaveFake);
+    const hideUpcoming = Boolean(this.stealthStyle.hideUpcoming);
 
     const firstMode = currentQuestion?.mode || questions[0]?.mode || "meaning_to_romaji";
     const colTitleB = masked
-      ? "Nội dung đối chiếu"
+      ? "Nội dung công việc Q4"
       : (isMeaningMode(firstMode) ? "Mã hạng mục gốc" : "Mô tả đầu mục");
     const colTitleC = masked
-      ? "Giá trị ghi nhận"
+      ? "Giá trị / Ghi nhận"
       : firstMode === "meaning_to_japanese"
         ? "Giá trị nhập (JP)"
         : firstMode === "meaning_to_romaji"
           ? "Giá trị nhập (Code)"
           : "Diễn giải (VN)";
     const colTitleE = masked ? "Ghi chú" : "Thời gian";
-    const colTitleF = masked ? "Nhóm" : "Phân loại";
+    const colTitleF = masked ? "Cập nhật" : "Phân loại";
 
     const hdr = this.document.createElement("tr");
     hdr.className = "gs-header-row";
@@ -1101,39 +1356,26 @@ export class SheetsStealthController {
     `;
     tbody.appendChild(hdr);
 
-    if (leadFakeCount > 0) {
-      const leadRows = generateFakeBusinessRows(leadFakeCount, 0);
-      leadRows.forEach((fake, lIdx) => {
+    const rowPlan = this.getRowPlan(questions.length);
+    const neededFakeCount = rowPlan.reduce((maxVal, slot) => {
+      const candidate = slot.type === "fake" ? slot.fakeIndex + 1 : slot.disguiseFakeIndex + 1;
+      return Math.max(maxVal, candidate);
+    }, BOSS_REPORT_ROWS.length);
+    const fakePool = generateFakeBusinessRows(neededFakeCount, 0);
+
+    let activeSheetRowNum = 2;
+    let activeRowCode = formatCode(Math.max(0, currentIdx), masked);
+    let summaryRowNum = rowPlan.length + 2;
+
+    rowPlan.forEach(slot => {
+      if (slot.type === "fake") {
+        const fake = fakePool[slot.fakeIndex % fakePool.length];
+        const codeText = (interleave || masked) ? slot.rowCode : fake.a;
         const tr = this.document.createElement("tr");
-        tr.className = "gs-fake-lead-row";
-        tr.innerHTML = `
-          <td class="gs-row-num">${lIdx + 2}</td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
-          <td>${escapeSheetsHtml(fake.b)}</td>
-          <td class="gs-num-cell">${escapeSheetsHtml(fake.c)}</td>
-          <td><span class="gs-status-tag ${fake.cls}">${escapeSheetsHtml(fake.d)}</span></td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.e)}</td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.f)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
-    const singleRowFakePool = this.singleRowMode
-      ? generateFakeBusinessRows(Math.max(questions.length, BOSS_REPORT_ROWS.length), leadFakeCount)
-      : [];
-
-    questions.forEach((question, idx) => {
-      const sheetRowNum = leadFakeCount + idx + 2;
-      const isActiveRow = idx === currentIdx && !this.completedReport;
-      const tr = this.document.createElement("tr");
-
-      if (this.singleRowMode && !isActiveRow && !this.completedReport) {
-        const fake = singleRowFakePool[idx % singleRowFakePool.length];
         tr.className = "gs-fake-filler-row";
         tr.innerHTML = `
-          <td class="gs-row-num">${sheetRowNum}</td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
+          <td class="gs-row-num">${slot.sheetRowNum}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(codeText)}</td>
           <td>${escapeSheetsHtml(fake.b)}</td>
           <td class="gs-num-cell">${escapeSheetsHtml(fake.c)}</td>
           <td><span class="gs-status-tag ${fake.cls}">${escapeSheetsHtml(fake.d)}</span></td>
@@ -1144,71 +1386,124 @@ export class SheetsStealthController {
         return;
       }
 
+      const idx = slot.questionIndex;
+      const question = questions[idx];
+      if (!question) return;
+      const isActiveRow = idx === currentIdx && !this.completedReport;
+      const isUnanswered = question.answerState === "unanswered";
+      const disguiseFake = fakePool[slot.disguiseFakeIndex % fakePool.length];
+      const codeText = (interleave || masked) ? slot.rowCode : formatCode(idx, false);
+      const tr = this.document.createElement("tr");
+
+      if (isActiveRow) {
+        activeSheetRowNum = slot.sheetRowNum;
+        activeRowCode = codeText;
+      }
+
+      const shouldDisguiseRow =
+        !isActiveRow &&
+        !this.completedReport &&
+        (this.singleRowMode || (hideUpcoming && isUnanswered));
+
+      if (shouldDisguiseRow) {
+        tr.className = isUnanswered ? "gs-study-disguised" : "gs-fake-filler-row";
+        tr.setAttribute("data-sheets-jump-idx", String(idx));
+        tr.innerHTML = `
+          <td class="gs-row-num">${slot.sheetRowNum}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(codeText)}</td>
+          <td>${escapeSheetsHtml(disguiseFake.b)}</td>
+          <td class="gs-num-cell">${escapeSheetsHtml(disguiseFake.c)}</td>
+          <td><span class="gs-status-tag ${disguiseFake.cls}">${escapeSheetsHtml(disguiseFake.d)}</span></td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(disguiseFake.e)}</td>
+          <td class="gs-muted-cell">${escapeSheetsHtml(disguiseFake.f)}</td>
+        `;
+        if (isUnanswered) {
+          tr.addEventListener("click", () => {
+            this.jumpToStudyQuestion(idx);
+          });
+        }
+        tbody.appendChild(tr);
+        return;
+      }
+
       tr.className = isActiveRow ? "gs-study-row gs-study-active" : "gs-study-row gs-study-inactive";
 
-      const promptText = this.getQuestionPromptText(question);
+      const promptText = this.getQuestionPromptText(question, idx);
       const lastTyped = question.userAnswers?.length
         ? question.userAnswers[question.userAnswers.length - 1]
         : "";
       const correctDisplay = this.getCorrectAnswerForDisplay(question);
-      const secText = question.answerState !== "unanswered" && question.timeSpent > 0
-        ? (masked ? "Đã soát" : `${question.timeSpent.toFixed(1)}s`)
+      const rawSecText = question.answerState !== "unanswered" && question.timeSpent > 0
+        ? `${question.timeSpent.toFixed(1)}s`
         : "";
 
-      let statusHtml = `<span class="gs-status-tag gs-status-pending">${masked ? "Chờ duyệt" : "Chờ nhập"}</span>`;
+      let statusHtml = `<span class="gs-status-tag gs-status-pending">${masked ? "Chờ soát" : "Chờ nhập"}</span>`;
+      let noteText = rawSecText;
       if (isActiveRow && question.practiceRepeatActive) {
         statusHtml = masked
           ? `<span class="gs-status-tag gs-status-retry" title="Đáp án: ${escapeSheetsHtml(correctDisplay)}">Đối chiếu lại</span>`
           : `<span class="gs-status-tag gs-status-retry">Gõ lại → ${escapeSheetsHtml(correctDisplay)}</span>`;
+        if (masked) noteText = "Kiểm tra lại";
       } else if (isActiveRow) {
         statusHtml = `<span class="gs-status-tag gs-status-active">${masked ? "Đang soát" : "Đang nhập..."}</span>`;
+        if (masked) noteText = "Đang xử lý";
       } else if (question.answerState === "correct") {
         statusHtml = `<span class="gs-status-tag gs-status-ok">${masked ? "Hoàn thành" : "OK"}</span>`;
+        if (masked) noteText = "Đã duyệt";
       } else if (question.answerState === "correct_retry") {
         statusHtml = `<span class="gs-status-tag gs-status-retry">${masked ? "Đã đối chiếu" : "OK (lần 2)"}</span>`;
+        if (masked) noteText = "Đã soát";
       } else if (question.answerState === "wrong") {
         statusHtml = masked
           ? `<span class="gs-status-tag gs-status-wrong" title="Chuẩn: ${escapeSheetsHtml(correctDisplay)}">Chênh lệch</span>`
           : `<span class="gs-status-tag gs-status-wrong" title="Đáp án đúng: ${escapeSheetsHtml(correctDisplay)}">Lệch → ${escapeSheetsHtml(correctDisplay)}</span>`;
+        if (masked) noteText = "Kiểm tra số";
+      } else if (masked) {
+        noteText = "Chờ duyệt";
       }
 
       const inputCellHtml = isActiveRow
         ? `<td class="gs-cell-active"><input type="text" id="sheets-active-cell-input" class="gs-cell-input" autocomplete="off" spellcheck="false" placeholder="${escapeSheetsHtml(this.getInputPlaceholder(question))}" /></td>`
         : `<td title="${escapeSheetsHtml(lastTyped)}"><span class="gs-cell-val">${escapeSheetsHtml(lastTyped)}</span></td>`;
 
-      const tagText = masked
-        ? disguiseProjectTag(question.vocab?.projectName, idx)
-        : (question.vocab?.projectName || "N5");
+      const projectCode = disguiseProjectTag(question.vocab?.projectName, idx);
+      const colFText = masked ? disguiseFake.f : (question.vocab?.projectName || "N5");
+      const colFTitle = masked ? `${projectCode} · ${disguiseFake.f}` : colFText;
+      const colETitle = rawSecText ? `${noteText} (${rawSecText})` : noteText;
+
       tr.innerHTML = `
-        <td class="gs-row-num ${isActiveRow ? "active-row-hdr" : ""}">${sheetRowNum}</td>
-        <td class="gs-muted-cell"><span class="gs-cell-val">${formatCode(idx, masked)}</span></td>
+        <td class="gs-row-num ${isActiveRow ? "active-row-hdr" : ""}">${slot.sheetRowNum}</td>
+        <td class="gs-muted-cell"><span class="gs-cell-val">${escapeSheetsHtml(codeText)}</span></td>
         <td title="${escapeSheetsHtml(promptText)}" class="${question.mode === "audio_to_meaning" && isActiveRow ? "gs-clickable-cell" : ""}" data-sheets-prompt-idx="${idx}"><span class="gs-cell-val">${escapeSheetsHtml(promptText)}</span></td>
         ${inputCellHtml}
         <td><span class="gs-cell-val">${statusHtml}</span></td>
-        <td class="gs-muted-cell gs-num-cell"><span class="gs-cell-val">${escapeSheetsHtml(secText)}</span></td>
-        <td class="gs-muted-cell" title="${escapeSheetsHtml(tagText)}"><span class="gs-cell-val">${escapeSheetsHtml(tagText)}</span></td>
+        <td class="gs-muted-cell ${masked ? "" : "gs-num-cell"}" title="${escapeSheetsHtml(colETitle)}"><span class="gs-cell-val">${escapeSheetsHtml(noteText)}</span></td>
+        <td class="gs-muted-cell" title="${escapeSheetsHtml(colFTitle)}"><span class="gs-cell-val">${escapeSheetsHtml(colFText)}</span></td>
       `;
       if (isActiveRow) tr.id = "sheets-active-row";
       tbody.appendChild(tr);
     });
 
+    let nextRowNum = rowPlan.length + 2;
+
     if (this.completedReport) {
       const sumRow = this.document.createElement("tr");
       const r = this.completedReport;
-      const sumRowNum = leadFakeCount + questions.length + 2;
+      summaryRowNum = nextRowNum++;
+      sumRow.id = "sheets-summary-row";
       sumRow.className = "gs-summary-row gs-study-row gs-study-inactive";
       sumRow.innerHTML = masked
         ? `
-          <td class="gs-row-num active-row-hdr">${sumRowNum}</td>
+          <td class="gs-row-num active-row-hdr">${summaryRowNum}</td>
           <td style="font-weight:700;"><span class="gs-cell-val">TỔNG</span></td>
           <td style="font-weight:700;"><span class="gs-cell-val">Tổng hợp ${r.totalQuestions} hạng mục (${r.accuracy}%)</span></td>
           <td style="font-weight:700;"><span class="gs-cell-val">Đạt: ${r.correctCount} · Rà soát: ${r.correctRetryCount} · Lệch: ${r.wrongCount}</span></td>
           <td><span class="gs-cell-val"><span class="gs-status-tag gs-status-ok">Đã đồng bộ</span></span></td>
-          <td class="gs-num-cell"><span class="gs-cell-val">${r.averageTime.toFixed(1)}s</span></td>
-          <td class="gs-muted-cell"><span class="gs-cell-val">Đã chốt</span></td>
+          <td class="gs-muted-cell"><span class="gs-cell-val">Đã duyệt</span></td>
+          <td class="gs-muted-cell"><span class="gs-cell-val">29/12</span></td>
         `
         : `
-          <td class="gs-row-num active-row-hdr">${sumRowNum}</td>
+          <td class="gs-row-num active-row-hdr">${summaryRowNum}</td>
           <td style="font-weight:700;"><span class="gs-cell-val">TỔNG</span></td>
           <td style="font-weight:700;"><span class="gs-cell-val">Hoàn thành ${r.totalQuestions} câu (${r.accuracy}%)</span></td>
           <td style="font-weight:700;"><span class="gs-cell-val">Đúng ngay: ${r.correctCount} · Lần 2: ${r.correctRetryCount} · Sai: ${r.wrongCount}</span></td>
@@ -1219,27 +1514,6 @@ export class SheetsStealthController {
       tbody.appendChild(sumRow);
     }
 
-    let nextRowNum = leadFakeCount + questions.length + (this.completedReport ? 3 : 2);
-
-    if (this.extraFakeRowCount > 0) {
-      const fillerOffset = leadFakeCount + (this.singleRowMode ? questions.length : 0);
-      const fillerRows = generateFakeBusinessRows(this.extraFakeRowCount, fillerOffset);
-      fillerRows.forEach(fake => {
-        const tr = this.document.createElement("tr");
-        tr.className = "gs-fake-filler-row";
-        tr.innerHTML = `
-          <td class="gs-row-num">${nextRowNum++}</td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.a)}</td>
-          <td>${escapeSheetsHtml(fake.b)}</td>
-          <td class="gs-num-cell">${escapeSheetsHtml(fake.c)}</td>
-          <td><span class="gs-status-tag ${fake.cls}">${escapeSheetsHtml(fake.d)}</span></td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.e)}</td>
-          <td class="gs-muted-cell">${escapeSheetsHtml(fake.f)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-
     const totalVisualRows = Math.max(18, nextRowNum + 4);
     for (let r = nextRowNum; r <= totalVisualRows; r++) {
       const empty = this.document.createElement("tr");
@@ -1248,9 +1522,9 @@ export class SheetsStealthController {
     }
 
     if (currentQuestion && !this.completedReport) {
-      if (nameBox) nameBox.textContent = `C${leadFakeCount + currentIdx + 2}`;
+      if (nameBox) nameBox.textContent = `C${activeSheetRowNum}`;
       if (!this.lastFxText) {
-        this.setFx(`=VLOOKUP("${formatCode(currentIdx, masked)}", MasterData!A:D, 3, FALSE)`);
+        this.setFx(`=VLOOKUP("${activeRowCode}", Data_Q4!A:D, 3, FALSE)`);
       } else {
         this.setFx(this.lastFxText, this.lastFxTone);
       }
@@ -1268,17 +1542,23 @@ export class SheetsStealthController {
       const activeRowEl = this.document.getElementById("sheets-active-row");
       if (activeRowEl && typeof activeRowEl.scrollIntoView === "function") {
         try {
-          activeRowEl.scrollIntoView({ block: "nearest", behavior: "auto" });
+          activeRowEl.scrollIntoView({ block: "center", behavior: "auto" });
         } catch {}
       }
     } else if (this.completedReport) {
-      if (nameBox) nameBox.textContent = `C${leadFakeCount + questions.length + 2}`;
+      if (nameBox) nameBox.textContent = `C${summaryRowNum}`;
       this.setFx(
         masked
-          ? `=SUMIF(D${leadFakeCount + 2}:D${leadFakeCount + questions.length + 1}, "Hoàn thành") // ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%)`
+          ? `=SUMIF(D2:D${Math.max(2, summaryRowNum - 1)}, "Hoàn thành") // ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%)`
           : `=COMPLETE("Hoàn tất ${this.completedReport.correctCount}/${this.completedReport.totalQuestions} (${this.completedReport.accuracy}%) — Bấm ↻ Làm lại hoặc Báo cáo chi tiết trên thanh công cụ")`,
         "ok"
       );
+      const sumEl = this.document.getElementById("sheets-summary-row");
+      if (sumEl && typeof sumEl.scrollIntoView === "function") {
+        try {
+          sumEl.scrollIntoView({ block: "center", behavior: "auto" });
+        } catch {}
+      }
     }
 
     this.updateToolbarControls(currentQuestion);
@@ -1288,6 +1568,13 @@ export class SheetsStealthController {
   bindActiveCellInput(question) {
     const inputEl = this.document?.getElementById("sheets-active-cell-input");
     if (!inputEl) return;
+
+    if (this.activeInputEl && this.activeInputOnInput) {
+      this.activeInputEl.removeEventListener?.("input", this.activeInputOnInput);
+    }
+    if (this.activeInputEl && this.activeInputOnKeyDown) {
+      this.activeInputEl.removeEventListener?.("keydown", this.activeInputOnKeyDown);
+    }
 
     const targetMode = this.getTargetImeMode(question);
     this.activeImeMode = targetMode;
@@ -1300,15 +1587,19 @@ export class SheetsStealthController {
       }
     });
 
-    inputEl.focus();
+    try {
+      inputEl.focus({ preventScroll: true });
+    } catch {
+      inputEl.focus();
+    }
 
-    inputEl.addEventListener("input", () => {
+    const onInput = () => {
       if (inputEl.value) {
         this.setFx(inputEl.value);
       }
-    });
+    };
 
-    inputEl.addEventListener("keydown", event => {
+    const onKeyDown = event => {
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === "Enter") {
         event.preventDefault();
@@ -1317,9 +1608,25 @@ export class SheetsStealthController {
       } else if (event.key === "Tab") {
         event.preventDefault();
         event.stopPropagation();
+        if (event.shiftKey) {
+          this.jumpToNextStudyQuestion(-1);
+        } else if (inputEl.value.trim()) {
+          this.submitActiveCell();
+        } else {
+          this.jumpToNextStudyQuestion(1);
+        }
+      } else if (event.key === "F4" || (event.altKey && (event.key === "s" || event.key === "S"))) {
+        event.preventDefault();
+        event.stopPropagation();
         this.speakJapanese(this.cleanToKanaOnly(question.vocab.japanese), true);
       }
-    });
+    };
+
+    this.activeInputEl = inputEl;
+    this.activeInputOnInput = onInput;
+    this.activeInputOnKeyDown = onKeyDown;
+    inputEl.addEventListener("input", onInput);
+    inputEl.addEventListener("keydown", onKeyDown);
   }
 
   submitActiveCell() {
@@ -1450,8 +1757,23 @@ export class SheetsStealthController {
 
   advanceOrFinish() {
     if (!this.session) return;
-    const hasNext = this.session.nextQuestion();
-    if (hasNext) {
+    const currentIdx = this.session.currentIndex ?? 0;
+    const nextUnanswered = this.findNextUnansweredIndex(currentIdx, 1);
+
+    if (nextUnanswered === currentIdx + 1 && typeof this.session.nextQuestion === "function") {
+      if (this.session.nextQuestion()) {
+        this.render();
+        return;
+      }
+    } else if (nextUnanswered >= 0) {
+      if (typeof this.session.jumpToQuestion === "function") {
+        this.session.jumpToQuestion(nextUnanswered);
+      } else {
+        this.session.currentIndex = nextUnanswered;
+        if (typeof this.session.startQuestionTimer === "function") {
+          this.session.startQuestionTimer();
+        }
+      }
       this.render();
       return;
     }

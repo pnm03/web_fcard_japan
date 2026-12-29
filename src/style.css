@@ -16516,6 +16516,14 @@ body.sheets-stealth-active .sync-toast {
   filter: blur(0px);
 }
 
+.sheets-stealth-shell tr.gs-study-disguised {
+  cursor: pointer;
+}
+
+.sheets-stealth-shell tr.gs-study-disguised:hover td:not(.gs-row-num) {
+  background: rgba(26, 115, 232, 0.04);
+}
+
 .sheets-stealth-shell tr.gs-study-row td.gs-muted-cell .gs-cell-val {
   color: var(--gs-study-text-color, #5f6368);
 }
