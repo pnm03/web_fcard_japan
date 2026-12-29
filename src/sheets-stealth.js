@@ -1782,7 +1782,10 @@ export class SheetsStealthController {
 
     if (result.status === "meaning_duplicate") {
       inputEl.value = "";
-      this.setFx(`#DUP: Nghĩa "${answer}" đã nhập rồi · Còn ${result.remaining} nghĩa`, "hint");
+      const dupMsg = result.wasAlreadyRevealed
+        ? `#DONE: Nghĩa "${answer}" đã mở đáp án trước đó · Hãy nhập ${result.remaining} nghĩa còn lại`
+        : `#DUP: Nghĩa "${answer}" đã nhập rồi · Còn ${result.remaining} nghĩa`;
+      this.setFx(dupMsg, "hint");
       inputEl.focus();
       return;
     }
@@ -1820,10 +1823,10 @@ export class SheetsStealthController {
 
     if (result.status === "wrong") {
       const correctDisplay = this.getCorrectAnswerForDisplay(question);
-      this.setFx(
-        `#DIFF: Bạn nhập "${answer}" | Chuẩn: ${correctDisplay} (${question.vocab.romaji})`,
-        "error"
-      );
+      const wrongFx = result.wasLastMeaningCorrect && result.wasRevealed
+        ? `#PARTIAL: Đúng "${result.lastMatchedAnswer}" · Chưa thuộc vì trước đó đã mở: ${(result.revealedAnswers || []).join(", ")}`
+        : `#DIFF: Bạn nhập "${answer}" | Chuẩn: ${correctDisplay} (${question.vocab.romaji})`;
+      this.setFx(wrongFx, "error");
       if (this.session.canPracticeRepeatCurrentQuestion()) {
         this.session.startPracticeRepeat();
         this.render();

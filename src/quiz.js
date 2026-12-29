@@ -1085,14 +1085,51 @@ export class QuizSession {
     const lockedIndex = pendingIndexes.includes(question.activeMeaningAnswerIndex)
       ? question.activeMeaningAnswerIndex
       : null;
-    const candidateIndexes = lockedIndex === null ? pendingIndexes : [lockedIndex];
 
-    const matchedIndex = candidateIndexes.find(index => {
+    // Luôn kiểm tra khớp trên TẤT CẢ các nghĩa còn lại (không khóa cứng chỉ 1 nghĩa đang gợi ý)
+    const singleMatchedIndex = pendingIndexes.find(index => {
       const candidates = getMeaningAnswerCandidates(requiredAnswers[index]);
       return candidates.some(cand => getVietnameseAnswerMatch(userAnswer, cand) === "correct");
     });
 
-    if (matchedIndex === undefined) {
+    let matchedIndexes = singleMatchedIndex !== undefined ? [singleMatchedIndex] : [];
+
+    // Hỗ trợ nhập gộp nhiều nghĩa trong 1 lần (vd: "phòng thường trực, bộ phận tiếp tân")
+    if (matchedIndexes.length === 0) {
+      const splitParts = String(userAnswer || "")
+        .split(/(?:\s*[,，;；/]\s*|\s+(?:và|va|hoặc|hoac|hay)\s+)/i)
+        .map(part => part.trim())
+        .filter(Boolean);
+      if (splitParts.length >= 2) {
+        const usedPending = new Set();
+        let allPartsValid = true;
+        for (const part of splitParts) {
+          const pendingMatch = pendingIndexes.find(index => {
+            if (usedPending.has(index)) return false;
+            const candidates = getMeaningAnswerCandidates(requiredAnswers[index]);
+            return candidates.some(cand => getVietnameseAnswerMatch(part, cand) === "correct");
+          });
+          if (pendingMatch !== undefined) {
+            usedPending.add(pendingMatch);
+            continue;
+          }
+          const completedMatch = requiredAnswers.findIndex((answer, index) => {
+            if (!completedSet.has(index)) return false;
+            const candidates = getMeaningAnswerCandidates(answer);
+            return candidates.some(cand => isSmartVietnameseMatch(part, cand));
+          });
+          if (completedMatch === -1) {
+            allPartsValid = false;
+            break;
+          }
+        }
+        if (allPartsValid && usedPending.size > 0) {
+          matchedIndexes = [...usedPending];
+        }
+      }
+    }
+
+    if (matchedIndexes.length === 0) {
       const duplicateIndex = requiredAnswers.findIndex((answer, index) => {
         if (!completedSet.has(index)) return false;
         const candidates = getMeaningAnswerCandidates(answer);
@@ -1100,16 +1137,21 @@ export class QuizSession {
       });
 
       if (duplicateIndex !== -1) {
+        const wasAlreadyRevealed = Array.isArray(question.revealedMeaningAnswerIndexes)
+          && question.revealedMeaningAnswerIndexes.includes(duplicateIndex);
         return {
           status: "meaning_duplicate",
           isCorrect: false,
+          wasAlreadyRevealed,
+          duplicateAnswer: requiredAnswers[duplicateIndex],
           completed: completedIndexes.length,
           total: requiredAnswers.length,
           remaining: requiredAnswers.length - completedIndexes.length
         };
       }
 
-      const nearIndex = candidateIndexes.find(index => {
+      // Kiểm tra gõ gần đúng trên TẤT CẢ nghĩa còn lại (tránh trừ lượt oan khi gõ lệch nghĩa kia)
+      const nearIndex = pendingIndexes.find(index => {
         const candidates = getMeaningAnswerCandidates(requiredAnswers[index]);
         return candidates.some(cand => getVietnameseAnswerMatch(userAnswer, cand) === "near");
       });
@@ -1168,11 +1210,14 @@ export class QuizSession {
         };
       }
 
-      return this.finishMultiMeaningQuestion(question);
+      return this.finishMultiMeaningQuestion(question, { wasLastMeaningCorrect: false });
     }
 
-    completedIndexes.push(matchedIndex);
-    question.activeMeaningAnswerIndex = null;
+    matchedIndexes.forEach(index => completedIndexes.push(index));
+    if (lockedIndex === null || matchedIndexes.includes(lockedIndex)) {
+      question.activeMeaningAnswerIndex = null;
+    }
+    const matchedText = matchedIndexes.map(index => requiredAnswers[index]).join(", ");
     const completed = completedIndexes.length;
     const total = requiredAnswers.length;
 
@@ -1183,17 +1228,23 @@ export class QuizSession {
         completed,
         total,
         remaining: total - completed,
-        matchedAnswer: requiredAnswers[matchedIndex]
+        matchedAnswer: matchedText
       };
     }
 
-    return this.finishMultiMeaningQuestion(question);
+    return this.finishMultiMeaningQuestion(question, {
+      wasLastMeaningCorrect: true,
+      lastMatchedAnswer: matchedText
+    });
   }
 
-  finishMultiMeaningQuestion(question) {
+  finishMultiMeaningQuestion(question, meta = {}) {
     const completed = question.completedMeaningAnswerIndexes.length;
     const total = question.requiredMeaningAnswers.length;
-    const wasRevealed = question.revealedMeaningAnswerIndexes.length > 0;
+    const revealedAnswers = (question.revealedMeaningAnswerIndexes || [])
+      .map(idx => question.requiredMeaningAnswers?.[idx])
+      .filter(Boolean);
+    const wasRevealed = revealedAnswers.length > 0;
     const wasRetry = question.meaningAnswerHadMistake || question.promptRevealed;
     question.answerState = wasRevealed ? "wrong" : (wasRetry ? "correct_retry" : "correct");
     question.answerSignal = wasRevealed || question.promptRevealed
@@ -1225,6 +1276,9 @@ export class QuizSession {
       isCorrect: !wasRevealed,
       wasRetry,
       wasRevealed,
+      wasLastMeaningCorrect: Boolean(meta.wasLastMeaningCorrect),
+      lastMatchedAnswer: meta.lastMatchedAnswer || "",
+      revealedAnswers,
       attempts: question.attempts,
       correctAnswer: question.vocab.meaning,
       timeSpent: question.timeSpent,

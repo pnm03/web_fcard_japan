@@ -6429,12 +6429,16 @@ function handleQuizAnswerSubmit() {
     inputEl.classList.add(isDuplicate ? "input-duplicate" : "input-wrong", "shake");
     inputEl.value = "";
     inputEl.placeholder = isDuplicate
-      ? "Nghĩa này đã nhập rồi, hãy nhập nghĩa khác..."
+      ? (result.wasAlreadyRevealed
+        ? "Nghĩa này đã mở đáp án trước đó, hãy nhập nghĩa còn lại..."
+        : "Nghĩa này đã nhập rồi, hãy nhập nghĩa khác...")
       : "Chưa đúng, thử một nghĩa còn lại...";
     updateMultiMeaningNote(
       question,
       isDuplicate
-        ? `Nghĩa này đã nhập rồi · Còn ${result.remaining} nghĩa`
+        ? (result.wasAlreadyRevealed
+          ? `Nghĩa này đã mở đáp án rồi · Còn ${result.remaining} nghĩa`
+          : `Nghĩa này đã nhập rồi · Còn ${result.remaining} nghĩa`)
         : `Chưa đúng ${result.attempt}/${result.maxAttempts} · Gợi ý: ${result.hint}`,
       isDuplicate ? "warning" : "error"
     );
@@ -6599,7 +6603,10 @@ function handleQuizAnswerSubmit() {
     if (hintContainer) hintContainer.style.display = "none";
 
     if (result.total > 1 && result.wasRevealed) {
-      updateMultiMeaningNote(question, "Chưa thuộc đủ các nghĩa · Đã hiển thị đáp án", "error");
+      const noteText = result.wasLastMeaningCorrect && result.lastMatchedAnswer
+        ? `Đúng "${result.lastMatchedAnswer}", nhưng câu tính chưa thuộc vì trước đó đã mở: ${(result.revealedAnswers || []).join(", ")}`
+        : "Chưa thuộc đủ các nghĩa · Đã hiển thị đáp án";
+      updateMultiMeaningNote(question, noteText, "error");
     }
 
     // Trượt bottom sheet lên hiển thị đáp án đúng

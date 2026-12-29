@@ -169,3 +169,54 @@ test("N > M (ví dụ 3 từ x 6 câu) phân bổ cân bằng các vòng cho c�
     assert.ok(count >= 2 && count <= 3, `Mỗi từ trong 8 câu phải xuất hiện 2 hoặc 3 lần, thực tế: ${count}`);
   });
 });
+
+test("từ nhiều nghĩa (uketsuke): sai lần 1 vẫn chấp nhận nghĩa thứ 2 ở lần 2, hỗ trợ typo và nhập gộp cả 2 nghĩa", t => {
+  const ctx = setup(t, {
+    japanese: "うけつけ",
+    romaji: "uketsuke",
+    meaning: "Bộ phận tiếp tân, phòng thường trực"
+  });
+
+  // 1. Kịch bản đúng như người dùng báo lỗi:
+  // Lần 1 sai -> gợi ý nghĩa 1 ("Bộ phận tiếp tân")
+  // Lần 2 nhập "phong thuong truc" (nghĩa 2) -> phải được chấp nhận ngay (meaning_progress), không khóa cứng vào nghĩa 1
+  // Lần 3 nhập "bo phan tiep tan" (nghĩa 1) -> hoàn tất correct (correct_retry)
+  const session1 = ctx.session({ quizMode: "romaji_to_meaning", allowRetry: true });
+  const r1 = ctx.answer(session1, "quay le tan");
+  assert.equal(r1.status, "meaning_retry");
+
+  const r2 = ctx.answer(session1, "phong thuong truc");
+  assert.equal(r2.status, "meaning_progress", "Lần 2 nhập đúng nghĩa còn lại phải được chấp nhận ngay");
+  assert.equal(r2.remaining, 1);
+
+  const r3 = ctx.answer(session1, "bo phan tiep tan");
+  assert.equal(r3.status, "correct", "Lần 3 nhập nốt nghĩa đầu phải hoàn thành đúng (correct_retry)");
+  assert.equal(session1.questions[0].answerState, "correct_retry");
+
+  // 2. Sau khi sai lần 1, gõ gần đúng nghĩa còn lại ("phong thuogn truc") -> báo meaning_near không trừ lượt
+  const session2 = ctx.session({ quizMode: "romaji_to_meaning", allowRetry: true });
+  assert.equal(ctx.answer(session2, "quay le tan").status, "meaning_retry");
+  assert.equal(ctx.answer(session2, "phong thuogn truc").status, "meaning_near");
+  assert.equal(ctx.answer(session2, "phong thuong truc").status, "meaning_progress");
+  assert.equal(ctx.answer(session2, "bo phan tiep tan").status, "correct");
+
+  // 3. Nhập gộp cả 2 nghĩa trong 1 lần -> đúng luôn 1 bước
+  const session3 = ctx.session({ quizMode: "romaji_to_meaning", allowRetry: true });
+  const rCombo = ctx.answer(session3, "phong thuong truc, bo phan tiep tan");
+  assert.equal(rCombo.status, "correct");
+  assert.equal(session3.questions[0].answerState, "correct");
+
+  // 4. Nếu thực sự sai 2 lần 1 nghĩa bị mở đáp án: nhập lại nghĩa đã mở có wasAlreadyRevealed = true, nhập đúng nghĩa cuối có wasLastMeaningCorrect = true
+  const session4 = ctx.session({ quizMode: "romaji_to_meaning", allowRetry: true });
+  assert.equal(ctx.answer(session4, "sai 1").status, "meaning_retry");
+  const rRev = ctx.answer(session4, "sai 2");
+  assert.equal(rRev.status, "meaning_revealed");
+  const rDupRevealed = ctx.answer(session4, rRev.revealedAnswer);
+  assert.equal(rDupRevealed.status, "meaning_duplicate");
+  assert.equal(rDupRevealed.wasAlreadyRevealed, true);
+  const remainingMeaning = rRev.revealedAnswer === "Bộ phận tiếp tân" ? "phong thuong truc" : "bo phan tiep tan";
+  const rFinal = ctx.answer(session4, remainingMeaning);
+  assert.equal(rFinal.status, "wrong");
+  assert.equal(rFinal.wasLastMeaningCorrect, true);
+  assert.ok(rFinal.revealedAnswers.includes(rRev.revealedAnswer));
+});
