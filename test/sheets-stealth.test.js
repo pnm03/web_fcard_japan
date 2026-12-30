@@ -141,6 +141,7 @@ function createMockDocument() {
     "sheets-opt-mask-labels",
     "sheets-opt-dim-inactive",
     "sheets-opt-muted-badges",
+    "sheets-opt-hide-audio-prompt",
     "sheets-summary-row",
     "sheets-active-cell-input"
   ];
@@ -197,6 +198,7 @@ test("index.html, style.css & ui.js: tích hợp đầy đủ cấu trúc Google
   assert.ok(html.includes('id="sheets-opt-interleave-fake"'), "Phải có tùy chọn xen kẽ dữ liệu giả ngẫu nhiên");
   assert.ok(html.includes('id="sheets-opt-hide-upcoming"'), "Phải có tùy chọn ngụy trang câu chưa tới");
   assert.ok(html.includes('id="sheets-opt-mask-labels"'), "Phải có tùy chọn ẩn từ khóa nhạy cảm");
+  assert.ok(html.includes('id="sheets-opt-hide-audio-prompt"'), "Phải có tùy chọn ẩn chữ ở câu Nghe khi dùng tai nghe");
 
   assert.ok(css.includes("body.sheets-stealth-active"), "CSS phải có trạng thái body.sheets-stealth-active");
   assert.ok(css.includes(".sheets-stealth-shell"), "CSS phải định nghĩa .sheets-stealth-shell");
@@ -808,6 +810,45 @@ test("Bước gõ lại sau khi sai (practiceRepeat) không bị kẹt ô khi g�
   input.dispatch("keydown", { key: "Tab" });
   assert.equal(questions[1].practiceRepeatActive, false);
   assert.equal(mockSession.completed, true, "Nhấn Tab khi ô trống ở bước gõ lại phải bỏ qua sạch sẽ");
+
+  controller.deactivate();
+});
+
+test("Câu dạng Nghe (audio_to_meaning) trong Google Sheets mặc định hiện thẳng chữ Nhật để không mù đề khi tắt loa, bật hideAudioPrompt mới ẩn", () => {
+  const doc = createMockDocument();
+  const mockSession = {
+    questions: [
+      {
+        vocab: { id: "v3-2", japanese: "こちら", romaji: "kochira", meaning: "Phía này, đằng này, chỗ này, đây", projectName: "Từ vựng bài 3" },
+        mode: "audio_to_meaning",
+        answerState: "unanswered",
+        promptRevealed: false,
+        userAnswers: [],
+        timeSpent: 0,
+        practiceRepeatActive: false
+      }
+    ],
+    currentIndex: 0,
+    completed: false,
+    getCurrentQuestion() { return this.questions[0]; }
+  };
+
+  const controller = new SheetsStealthController({ document: doc, randomSeed: 12 });
+  controller.activate(mockSession);
+
+  const activeHtmlDefault = doc.byId.get("sheets-tbody").children
+    .find(tr => tr.id === "sheets-active-row")?.innerHTML || "";
+  assert.ok(activeHtmlDefault.includes("こちら"), "Mặc định tắt loa công sở phải hiện thẳng chữ Nhật 'こちら' ở cột B");
+  assert.equal(mockSession.questions[0].promptRevealed, false, "Hiện chữ mặc định không được trừ điểm promptRevealed");
+
+  // Bật tùy chọn ẩn chữ câu Nghe (dùng khi đeo tai nghe) -> hiện nhãn F4 / Click hiện chữ
+  const hideAudioOpt = doc.byId.get("sheets-opt-hide-audio-prompt");
+  hideAudioOpt.checked = true;
+  hideAudioOpt.dispatch("change", { target: hideAudioOpt });
+  const activeHtmlHidden = doc.byId.get("sheets-tbody").children
+    .find(tr => tr.id === "sheets-active-row")?.innerHTML || "";
+  assert.equal(activeHtmlHidden.includes("こちら"), false, "Khi bật hideAudioPrompt phải ẩn chữ Nhật");
+  assert.ok(activeHtmlHidden.includes("F4") && activeHtmlHidden.includes("Click hiện chữ"));
 
   controller.deactivate();
 });

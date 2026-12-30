@@ -42,7 +42,8 @@ export const DEFAULT_STEALTH_STYLE = Object.freeze({
   hideUpcoming: true,
   maskLabels: true,
   dimInactive: false,
-  mutedBadges: false
+  mutedBadges: false,
+  hideAudioPrompt: false
 });
 
 export const STEALTH_STYLE_PRESETS = Object.freeze({
@@ -67,7 +68,8 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     hideUpcoming: true,
     maskLabels: true,
     dimInactive: false,
-    mutedBadges: true
+    mutedBadges: true,
+    hideAudioPrompt: false
   }),
   ultra: Object.freeze({
     preset: "ultra",
@@ -89,7 +91,8 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     hideUpcoming: true,
     maskLabels: true,
     dimInactive: true,
-    mutedBadges: true
+    mutedBadges: true,
+    hideAudioPrompt: false
   }),
   dark: Object.freeze({
     preset: "dark",
@@ -111,7 +114,8 @@ export const STEALTH_STYLE_PRESETS = Object.freeze({
     hideUpcoming: true,
     maskLabels: true,
     dimInactive: false,
-    mutedBadges: true
+    mutedBadges: true,
+    hideAudioPrompt: false
   })
 });
 
@@ -163,7 +167,8 @@ export function normalizeStealthStyle(raw = {}) {
     hideUpcoming: src.hideUpcoming === undefined ? base.hideUpcoming : Boolean(src.hideUpcoming),
     maskLabels: src.maskLabels === undefined ? base.maskLabels : Boolean(src.maskLabels),
     dimInactive: src.dimInactive === undefined ? base.dimInactive : Boolean(src.dimInactive),
-    mutedBadges: src.mutedBadges === undefined ? base.mutedBadges : Boolean(src.mutedBadges)
+    mutedBadges: src.mutedBadges === undefined ? base.mutedBadges : Boolean(src.mutedBadges),
+    hideAudioPrompt: src.hideAudioPrompt === undefined ? base.hideAudioPrompt : Boolean(src.hideAudioPrompt)
   };
 }
 
@@ -520,7 +525,8 @@ export class SheetsStealthController {
       s.hideUpcoming !== d.hideUpcoming ||
       s.maskLabels !== d.maskLabels ||
       s.dimInactive !== d.dimInactive ||
-      s.mutedBadges !== d.mutedBadges
+      s.mutedBadges !== d.mutedBadges ||
+      s.hideAudioPrompt !== d.hideAudioPrompt
     );
   }
 
@@ -610,6 +616,7 @@ export class SheetsStealthController {
     setChecked("sheets-opt-mask-labels", s.maskLabels);
     setChecked("sheets-opt-dim-inactive", s.dimInactive);
     setChecked("sheets-opt-muted-badges", s.mutedBadges);
+    setChecked("sheets-opt-hide-audio-prompt", s.hideAudioPrompt);
 
     const colorBtn = this.document.getElementById("sheets-tb-color-btn");
     if (colorBtn?.style) {
@@ -668,7 +675,8 @@ export class SheetsStealthController {
       prev.maskLabels !== next.maskLabels ||
       prev.interleaveFake !== next.interleaveFake ||
       prev.hideUpcoming !== next.hideUpcoming ||
-      prev.maskAnsweredColC !== next.maskAnsweredColC;
+      prev.maskAnsweredColC !== next.maskAnsweredColC ||
+      prev.hideAudioPrompt !== next.hideAudioPrompt;
 
     this.stealthStyle = next;
     this.saveStealthStyle();
@@ -711,6 +719,7 @@ export class SheetsStealthController {
         prev.interleaveFake !== this.stealthStyle.interleaveFake ||
         prev.hideUpcoming !== this.stealthStyle.hideUpcoming ||
         prev.maskAnsweredColC !== this.stealthStyle.maskAnsweredColC ||
+        prev.hideAudioPrompt !== this.stealthStyle.hideAudioPrompt ||
         this.extraFakeRowCount > 0;
       if (needsRender) {
         if (this.lastFxText.startsWith("=VLOOKUP(")) {
@@ -877,6 +886,9 @@ export class SheetsStealthController {
     });
     bindInput("sheets-opt-muted-badges", "change", e => {
       this.updateStealthStyle({ mutedBadges: Boolean(e?.target?.checked) });
+    });
+    bindInput("sheets-opt-hide-audio-prompt", "change", e => {
+      this.updateStealthStyle({ hideAudioPrompt: Boolean(e?.target?.checked) });
     });
 
     if (typeof this.document.querySelectorAll === "function") {
@@ -1173,13 +1185,14 @@ export class SheetsStealthController {
       return question.vocab.romaji || "";
     }
     if (question.mode === "audio_to_meaning") {
-      if (question.promptRevealed || question.answerState !== "unanswered") {
+      // Chế độ Google Sheets mặc định im lặng nơi công sở -> hiển thị thẳng chữ Nhật để không bị mù đề khi không có tai nghe
+      if (!this.stealthStyle.hideAudioPrompt || question.promptRevealed || question.answerState !== "unanswered") {
         return this.cleanToKanaOnly(question.vocab.japanese);
       }
       if (this.stealthStyle.maskLabels) {
-        return `Hồ sơ âm thanh · ${disguiseProjectTag(question.vocab?.projectName, questionIdx)} (F4)`;
+        return `Nghe (F4) · Click hiện chữ · ${disguiseProjectTag(question.vocab?.projectName, questionIdx)}`;
       }
-      return `[AUDIO · ${question.vocab.projectName || "Nghe"}] (F4 để nghe)`;
+      return `[AUDIO · ${question.vocab.projectName || "Nghe"}] (F4 nghe / Click hiện chữ)`;
     }
     return question.vocab.meaning || "";
   }
@@ -1623,7 +1636,7 @@ export class SheetsStealthController {
       this.bindActiveCellInput(currentQuestion);
 
       const promptCell = tbody.querySelector(`[data-sheets-prompt-idx="${currentIdx}"]`);
-      if (promptCell && currentQuestion.mode === "audio_to_meaning") {
+      if (promptCell && currentQuestion.mode === "audio_to_meaning" && this.stealthStyle.hideAudioPrompt) {
         promptCell.addEventListener("click", () => {
           currentQuestion.promptRevealed = true;
           this.setFx(`#VIEW: ${this.cleanToKanaOnly(currentQuestion.vocab.japanese)}`, "hint");
